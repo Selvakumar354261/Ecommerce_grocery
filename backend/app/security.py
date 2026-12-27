@@ -18,6 +18,15 @@ ROLE_ACCESS = {
     'delivery': {'permissions':['delivery.mobile'],'workspace_pages':[]},
 }
 
+ROLE_ACCESS['admin']['permissions'].append('offers.manage')
+ROLE_ACCESS['admin']['workspace_pages'].extend(['offers','festivals'])
+ROLE_ACCESS['admin']['permissions'].append('vehicles.manage')
+ROLE_ACCESS['admin']['workspace_pages'].insert(1,'vehicles')
+for salary_role in ('admin','manager'):
+    ROLE_ACCESS[salary_role]['permissions'].extend(['salary.view','salary.approve'])
+    ROLE_ACCESS[salary_role]['workspace_pages'].append('salaries')
+ROLE_ACCESS['admin']['permissions'].append('salary.configure')
+
 def access_for(user):
     access=ROLE_ACCESS.get(user.role,{'permissions':[],'workspace_pages':[]})
     return {'permissions':list(access['permissions']),'workspace_pages':list(access['workspace_pages'])}

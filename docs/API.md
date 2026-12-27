@@ -15,7 +15,8 @@ For writes that create financial or stock effects, send a unique `Idempotency-Ke
 | Orders | GET /orders, GET /orders/{id}, POST /orders/{id}/transition, POST /orders/{id}/payment |
 | Stock | GET /inventory?branch_id=, GET /movements?branch_id=, POST /inventory/change |
 | POS | POST /sales, GET /sales?branch_id=, POST /sales/{id}/returns |
-| Shifts | GET /shifts?branch_id=, POST /shifts/open, POST /shifts/{id}/close |
+| Festive animations | GET /festival (public, today's festival or null), GET /admin/festivals, PUT /admin/festivals/{id} (admin) |
+| Shifts | GET /shifts?branch_id=, POST /shifts/open, POST /shifts/{id}/close, POST /shifts/{id}/approve-close (branch manager or admin) |
 | Counts | GET /stock-counts?branch_id=, POST /stock-counts, POST /stock-counts/{id}/approve or /reject |
 | Transfers | GET /transfers, POST /transfers, POST /transfers/{id}/receive |
 | Purchasing | GET/POST /suppliers, GET/POST /purchases, POST /purchases/{id}/receive |

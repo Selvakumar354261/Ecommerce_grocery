@@ -45,7 +45,7 @@ def report_branch(db, user, branch_id):
 def dataset(branch_id=None, from_date=None, to_date=None):
     event = select(
         OrderEvent.order_id,
-        func.min(case((OrderEvent.status == 'dispatched', OrderEvent.created_at))).label('started_at'),
+        func.max(case((OrderEvent.status == 'dispatched', OrderEvent.created_at))).label('started_at'),
         func.max(case((OrderEvent.status == 'completed', OrderEvent.created_at))).label('completed_at'),
         func.max(case((OrderEvent.status == 'dispatched', OrderEvent.id))).label('started_event_id'),
         func.max(case((OrderEvent.status == 'delivery_failed', OrderEvent.id))).label('failed_event_id'),
@@ -108,6 +108,8 @@ def delivery_row(values):
     reserved = result.pop('reserved_active')
     result['can_assign'] = result['status'] == 'ready' and reserved
     result['last_issue'] = result['closure_reason'] or result['last_failure_reason'] or ''
+    if result['status'] == 'ready':
+        result['started_at'] = None  # A returned delivery is waiting for its next trip.
     started, completed = result['started_at'], result['completed_at']
     result['trip_minutes'] = round(max(0, ((completed or now()) - started).total_seconds()) / 60, 1) if started else None
     for field in ('total', 'destination_latitude', 'destination_longitude'):

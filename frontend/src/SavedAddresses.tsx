@@ -34,7 +34,7 @@ export default function SavedAddresses({userId,address,phone,lat,lon,onSelect}:{
       {query.data?.map(a=><MenuItem key={a.id} value={a.id}>{a.label} — {a.address} · {a.phone || 'Add contact mobile'}</MenuItem>)}
     </TextField>
     <TextField label="Location name (e.g. Home, Work, Farm)" value={label} disabled={busy} inputProps={{maxLength:80}} onChange={e=>setLabel(e.target.value)}/>
-    <Typography variant="caption">Each option saves the address, contact mobile, latitude and longitude together. Fill in all four below, then save.</Typography>
+    <Typography variant="caption">Save your contact mobile and location together. Address or landmark is optional. Select this saved option next time to reuse its location.</Typography>
     <Stack direction="row" spacing={1} flexWrap="wrap">
       <Button disabled={busy} onClick={()=>void save(false)}>Save as new location</Button>
       {chosen && <><Button disabled={busy} onClick={()=>void save(true)}>Update saved location</Button><Button color="error" disabled={busy} onClick={()=>void remove()}>Remove</Button></>}

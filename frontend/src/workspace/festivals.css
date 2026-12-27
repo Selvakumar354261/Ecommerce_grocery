@@ -1,0 +1,55 @@
+.festival-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.festival-cards > button { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); cursor: pointer; }
+.festival-cards > button:hover { border-color: #86c79b; }
+.festival-cards > button[aria-pressed=true] { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.festival-picture { display: grid; place-items: center; width: 100%; height: 82px; border-radius: 12px; }
+.festival-picture .festive-art { height: 62px; }
+/* Cards move only under the pointer or keyboard, so eleven of them do not all dance at once. */
+.festival-cards > button:not(:hover, :focus-visible) .festive-art * { animation: none; }
+.festival-cards strong { flex: 1; display: grid; place-items: center; min-height: 40px; font-size: 15px; line-height: 1.3; }
+.festival-cards small { font-size: 12px; color: #92400e; }
+.festival-state { padding: 4px 12px; border: 1px solid #b9cfc0; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.festival-state.on { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+.festival-state.soon { background: var(--green-soft); border-color: var(--green-soft); color: var(--green-dark); }
+.festival-state.over { background: #ffedd5; border-color: #fdba74; color: #7c2d12; }
+
+.festival-editor { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+.festival-editor > .MuiPaper-root { border-radius: 18px; }
+.festival-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; }
+.festival-form { display: flex; flex-direction: column; gap: 16px; padding: 18px; }
+.festival-days { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.festival-days .MuiInputBase-input { padding-inline: 10px; font-size: 14px; }
+.festival-hint { margin: -8px 0 0; font-size: 13px; color: var(--ink-soft); }
+.festival-hint button { padding: 4px; border: 0; background: none; color: var(--green); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.festival-choice, .festival-effects { margin: 0; padding: 0; border: 0; min-width: 0; }
+.festival-choice legend, .festival-effects legend { margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 700; }
+.festival-choice > div { display: flex; border: 1px solid #b9cfc0; border-radius: 10px; overflow: hidden; }
+.festival-choice button { flex: 1; min-height: 38px; padding: 0 6px; border: 0; background: #fff; color: var(--ink-soft); font-size: 14px; cursor: pointer; }
+.festival-choice button + button { border-left: 1px solid #b9cfc0; }
+.festival-choice button[aria-pressed=true] { background: var(--green-soft); color: var(--green-dark); font-weight: 700; }
+.festival-effects { display: flex; flex-wrap: wrap; gap: 8px; }
+.festival-effects button { min-height: 34px; padding: 0 13px; border: 1px solid #b9cfc0; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; cursor: pointer; }
+.festival-effects button[aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+.festival-choice button:focus-visible, .festival-effects button:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.festival-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.festival-preview { position: sticky; top: calc(var(--app-header-height, 77px) + 16px); overflow: hidden; }
+/* Keeps the page-wide pieces and the pause button inside the preview. */
+.festival-frame { position: relative; overflow: hidden; background: #f3faf5; }
+.festival-frame .fx-canvas.page, .festival-frame .fx-pause { position: absolute; }
+.festival-frame .fx-pause { bottom: 12px; }
+.festival-goods { display: grid; grid-template-columns: repeat(8, 1fr); gap: 12px; padding: 16px; }
+.festival-goods span { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.festival-goods i { height: 8px; border-radius: 4px; background: #e2ebe5; }
+.festival-goods i:first-child { height: auto; aspect-ratio: 1.3; }
+.festival-goods i:last-child { width: 45%; height: 11px; background: #bfe5cb; }
+.festival-full { flex: 1; overflow: auto; background: #f3faf5; }
+.festival-full .festival-frame { min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.festival-full .festival-goods span { padding: 16px; }
+.festival-close.MuiButton-root { position: fixed; z-index: 1100; top: 14px; right: 14px; }
+@media (max-width: 1250px) { .festival-editor { grid-template-columns: minmax(0, 1fr); } .festival-preview { position: static; } }
+@media (max-width: 600px) {
+  .festival-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .festival-cards > button { padding: 10px; }
+  .festival-goods { grid-template-columns: repeat(4, 1fr); }
+  .festival-goods span:nth-child(n + 5) { display: none; }
+}

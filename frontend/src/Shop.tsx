@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { PageControls, usePagedList } from "./pagination";
 import {
   Alert,
   Box,
@@ -8,7 +9,6 @@ import {
   Container,
   Divider,
   FormControlLabel,
-  MenuItem,
   Paper,
   Radio,
   RadioGroup,
@@ -17,333 +17,17 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import SearchOutlined from "@mui/icons-material/SearchOutlined";
-import Add from "@mui/icons-material/Add";
-import Remove from "@mui/icons-material/Remove";
 import NearMeOutlined from "@mui/icons-material/NearMeOutlined";
-import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
-import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import SpaOutlined from "@mui/icons-material/SpaOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, key, money, post, quantity, date, amount } from "./api";
 import { useApp } from "./context";
 import { useConfirmDialog } from "./ConfirmDialog";
-import type { Branch, BranchOption, Order, Product } from "./types";
+import type { BranchOption, Order } from "./types";
 import { OrderPaymentSummary } from "./OrderPayment";
 import SavedAddresses from "./SavedAddresses";
-
-function ProductArt({ product }: { product: Product }) {
-  return (
-    <div className={"product-art " + product.tone}>
-      <span className="art-circle" />
-      <div className={"pack " + (product.category === "Oil" ? "bottle" : "")}>
-        <div className="pack-fold" />
-        <div className="pack-label">
-          <SpaOutlined fontSize="small" />
-          <strong>CHINNU</strong>
-          <span>{product.category.toUpperCase()}</span>
-          <i>{product.name.split(" ").slice(-2).join(" ")}</i>
-        </div>
-      </div>
-      <span className="art-seeds">• • •</span>
-    </div>
-  );
-}
-function ProductCard({ product }: { product: Product }) {
-  const [selected, setSelected] = useState(product.variants[0]?.id),
-    [qty, setQty] = useState(Number(product.variants[0]?.min_qty || 1));
-  const { add } = useApp();
-  const v =
-    product.variants.find((x) => x.id === selected) || product.variants[0];
-  if (!v) return null;
-  const inStock = Number(v.available_somewhere) >= Number(v.min_qty);
-  return (
-    <Paper className="product-card" variant="outlined">
-      <ProductArt product={product} />
-      <div className="product-info">
-        <span className="eyebrow small">{product.category}</span>
-        <Typography
-          variant="h6"
-          sx={{ fontSize: 17, minHeight: 48, lineHeight: 1.4 }}
-        >
-          {product.name}
-        </Typography>
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          className="product-description"
-        >
-          {product.description}
-        </Typography>
-        <TextField
-          select
-          fullWidth
-          label="Choose size"
-          size="small"
-          value={v.id}
-          onChange={(e) => {
-            const opt = product.variants.find(
-              (x) => x.id === Number(e.target.value),
-            )!;
-            setSelected(opt.id);
-            setQty(Number(opt.min_qty));
-          }}
-          sx={{ mt: 2 }}
-        >
-          {product.variants.map((x) => (
-            <MenuItem key={x.id} value={x.id}>
-              {x.label}
-            </MenuItem>
-          ))}
-        </TextField>
-        <div className="price-row">
-          <strong>{money(v.price)}</strong>
-          <span>/{v.unit === "pack" ? "pack" : v.unit}</span>
-        </div>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <TextField
-            type="number"
-            label="Quantity"
-            value={qty}
-            onChange={(e) => setQty(Number(e.target.value))}
-            inputProps={{
-              min: Number(v.min_qty),
-              max: Number(v.max_qty),
-              step: Number(v.step),
-            }}
-            sx={{ width: 100 }}
-          />
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={<Add />}
-            disabled={
-              !inStock ||
-              qty < Number(v.min_qty) ||
-              qty > Number(v.max_qty) ||
-              Math.abs(
-                (qty - Number(v.min_qty)) / Number(v.step) -
-                  Math.round((qty - Number(v.min_qty)) / Number(v.step)),
-              ) > 0.00001
-            }
-            onClick={() => add(v.id, qty)}
-          >
-            Add
-          </Button>
-        </Stack>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: "block", mt: 1 }}
-        >
-          {inStock
-            ? "Branch availability checked at checkout"
-            : "Currently unavailable"}
-        </Typography>
-      </div>
-    </Paper>
-  );
-}
-
-export function Shop({ loading }: { loading: boolean }) {
-  const { catalogue } = useApp();
-  const [search, setSearch] = useState(""),
-    [category, setCategory] = useState("All");
-  const location = useLocation();
-  const branches = useQuery({
-    queryKey: ["public-branches"],
-    queryFn: () => api<Branch[]>("/branches"),
-  });
-  useEffect(() => {
-    if (location.hash) {
-      requestAnimationFrame(() =>
-        document
-          .getElementById(location.hash.slice(1))
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
-    }
-  }, [location.hash, branches.isPending]);
-  const categories = ["All", ...new Set(catalogue.map((x) => x.category))];
-  const filtered = catalogue.filter(
-    (x) =>
-      (category === "All" || x.category === category) &&
-      (
-        x.code +
-        " " +
-        x.name +
-        " " +
-        x.description +
-        " " +
-        x.variants.map((v) => v.sku).join(" ")
-      )
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
-  return (
-    <>
-      <Container className="storefront" maxWidth="xl" sx={{ pt: 3, pb: 7 }}>
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="eyebrow">
-              PURE GRAINS · HEALTHY CATTLE · BETTER TOMORROW
-            </span>
-            <h1>
-              Quality grains.
-              <br />
-              <em>From CHINNU.</em>
-            </h1>
-            <p>
-              Rice, oils, nuts, cattle feed, and everyday essentials.
-              <br />
-              Shop online. Collect nearby. Or get it delivered.
-            </p>
-            <Button variant="contained" size="large" href="#shop">
-              Explore products <span className="button-arrow">↗</span>
-            </Button>
-            <Button variant="text" size="large" href="#branches" sx={{ml:1}}>Find a branch</Button>
-            <div className="hero-foot">
-              <span>
-                <StorefrontOutlined />
-                Your local branches
-              </span>
-              <span>
-                <LocalShippingOutlined />
-                Delivery & pickup
-              </span>
-            </div>
-          </div>
-          <div className="hero-visual">
-            <img src="/chinnu-logo-transparent.png" alt="CHINNU" className="hero-logo" />
-          </div>
-        </section>
-        <div className="benefit-strip">
-          <span>One price. Every branch.</span>
-          <span>Flexible packs & loose quantities</span>
-          <span>Choose your branch at checkout</span>
-        </div>
-        <section id="shop">
-          <div className="section-top">
-            <div>
-              <span className="eyebrow">THE CHINNU COLLECTION</span>
-              <h2>Everyday essentials, thoughtfully chosen.</h2>
-            </div>
-            <TextField
-              label="Search products"
-              placeholder="Try rice, nuts, or a SKU"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <SearchOutlined sx={{ mr: 1, color: "text.secondary" }} />
-                  ),
-                },
-              }}
-            />
-          </div>
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ mb: 3, overflowX: "auto", pb: 1 }}
-          >
-            {categories.map((c) => (
-              <Chip
-                key={c}
-                label={c}
-                color={c === category ? "primary" : "default"}
-                variant={c === category ? "filled" : "outlined"}
-                onClick={() => setCategory(c)}
-                sx={{ px: 1 }}
-              />
-            ))}
-          </Stack>
-          <div className="product-grid">
-            {loading
-              ? [1, 2, 3, 4].map((x) => (
-                  <Skeleton key={x} variant="rounded" height={450} />
-                ))
-              : filtered.map((p) => <ProductCard key={p.id} product={p} />)}
-          </div>
-          {!loading && !filtered.length && (
-            <Alert severity="info">No products match your search.</Alert>
-          )}
-        </section>
-        <section id="branches" className="locations-section">
-          <div className="section-top">
-            <div>
-              <span className="eyebrow">FIND CHINNU NEAR YOU</span>
-              <h2>Our branches</h2>
-              <Typography color="text.secondary">
-                View every active branch and open its exact coordinates in
-                Google Maps.
-              </Typography>
-            </div>
-          </div>
-          {branches.isError && (
-            <Alert severity="error">
-              Branch locations could not be loaded.
-            </Alert>
-          )}
-          <div className="locations-grid">
-            {branches.isPending
-              ? [1, 2, 3, 4].map((x) => (
-                  <Skeleton key={x} variant="rounded" height={230} />
-                ))
-              : branches.data?.map((branch) => (
-                  <Paper
-                    key={branch.id}
-                    variant="outlined"
-                    className="location-card"
-                  >
-                    <StorefrontOutlined className="location-icon" />
-                    <div>
-                      <Typography variant="h6">{branch.name}</Typography>
-                      <Typography color="text.secondary" sx={{ mt: 1 }}>
-                        {branch.address}
-                      </Typography>
-                    </div>
-                    <Stack spacing={1}>
-                      <Typography variant="body2">
-                        <strong>Hours:</strong> {branch.hours}
-                      </Typography>
-                      <Typography variant="body2">
-                        <strong>Delivery coverage:</strong> {branch.radius_km}{" "}
-                        km
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={
-                          branch.accepting_orders
-                            ? "Accepting online orders"
-                            : "Online orders paused"
-                        }
-                        color={branch.accepting_orders ? "success" : "default"}
-                        sx={{ alignSelf: "flex-start" }}
-                      />
-                    </Stack>
-                    <Button
-                      variant="outlined"
-                      startIcon={<NearMeOutlined />}
-                      href={`https://www.google.com/maps/search/?api=1&query=${branch.latitude},${branch.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      View in Google Maps
-                    </Button>
-                  </Paper>
-                ))}
-          </div>
-        </section>
-      </Container>
-      <footer className="store-footer">
-        <Container maxWidth="xl" sx={{ flexDirection: "column", justifyContent: "center", textAlign: "center" }}>
-          <strong>CHINNU</strong>
-          <span>Copyright © {new Date().getFullYear()} Chinnu Modern Rice Mills. All rights reserved.</span>
-        </Container>
-      </footer>
-    </>
-  );
-}
+import { ProductArt } from "./store/ProductArt";
+import { QuantityControl, sizeName } from "./store/ProductCard";
 
 export function Checkout() {
   const { cart, setCart, catalogue, user, notify } = useApp(),
@@ -352,7 +36,7 @@ export function Checkout() {
   const [draft] = useState(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem("chinnu-checkout-draft") || "null");
-      if (saved && Date.now() - saved.savedAt < 3600000 && saved.cart === JSON.stringify(cart)
+      if (saved && Date.now() - saved.savedAt < 3600000
           && ["delivery", "pickup"].includes(saved.method)
           && [saved.address, saved.phone, saved.lat, saved.lon].every(x => typeof x === "string")) return saved;
     } catch { /* Storage unavailable or an invalid draft: start normally. */ }
@@ -364,16 +48,20 @@ export function Checkout() {
     [lat, setLat] = useState<string>(draft?.lat || ""),
     [lon, setLon] = useState<string>(draft?.lon || "");
   const [options, setOptions] = useState<BranchOption[] | null>(null),
+    [deviceLocation,setDeviceLocation]=useState(draft?.deviceLocation===true),
     [selected, setSelected] = useState(0),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [voucherCode,setVoucherCode]=useState<string>(typeof draft?.voucherCode==='string'?draft.voucherCode:'');
   const defaults = useQuery({
     queryKey: ["checkout-defaults", user?.id],
     queryFn: () =>
       api<{ phone: string; address: string }>("/checkout/defaults"),
     enabled: !!user,
   });
-  const requestKey = useRef("");
+  const requestKey = useRef(""), restored = useRef(false);
+  const priceQuote=useQuery({queryKey:['retail-cart-price',JSON.stringify(cart)],queryFn:()=>post<{subtotal:string;items:{variant_id:number;price:string;line_total:string}[]}>('/catalogue/quote',{items:cart}),enabled:cart.length>0,retry:false,refetchInterval:15000});
+  const quotedPrices=new Map(priceQuote.data?.items.map(line=>[line.variant_id,line.price]));
   const enriched = cart.map((line) => {
     const product = catalogue.find((p) =>
       p.variants.some((v) => v.id === line.variant_id),
@@ -381,10 +69,10 @@ export function Checkout() {
     return {
       ...line,
       product,
-      variant: product?.variants.find((v) => v.id === line.variant_id),
+      variant: (()=>{const v=product?.variants.find((v)=>v.id===line.variant_id);return v?{...v,price:quotedPrices.get(v.id)||v.price}:undefined;})(),
     };
   });
-  const subtotal = enriched.reduce(
+  const subtotal = priceQuote.data?Number(priceQuote.data.subtotal):enriched.reduce(
       (s, x) => s + amount(x.variant?.price || 0, x.quantity),
       0,
     ),
@@ -397,19 +85,20 @@ export function Checkout() {
     setOptions(null);
     setSelected(0);
     requestKey.current = "";
-    if (draft && method === draft.method && lat === draft.lat && lon === draft.lon
-        && JSON.stringify(cart) === draft.cart) {
+    // Back from signing in: the cart may still be loading or merging, so wait for it and its prices.
+    if (draft && !restored.current && priceQuote.data && method === draft.method && lat === draft.lat && lon === draft.lon && lat && lon) {
       let active = true;
       // Never trust cached branch eligibility, prices or stock after sign-in.
-      post<BranchOption[]>("/checkout/branches", {items: cart, method, latitude: Number(lat), longitude: Number(lon)})
+      post<BranchOption[]>("/checkout/branches", {items: cart, method, latitude: Number(lat), longitude: Number(lon),voucher_code:voucherCode})
         .then(result => {
           if (!active) return;
+          restored.current = true;
           setOptions(result);
           setSelected(result.some(b => b.id === draft.selected && b.eligible) ? draft.selected : 0);
         }).catch(err => { if (active) setError((err as Error).message); });
       return () => { active = false; };
     }
-  }, [JSON.stringify(cart), method, lat, lon]);
+  }, [JSON.stringify(cart), method, lat, lon,voucherCode,user?.id,priceQuote.data?.subtotal]);
   useEffect(() => {
     requestKey.current = "";
   }, [address, phone]);
@@ -422,17 +111,18 @@ export function Checkout() {
   async function locate() {
     setError("");
     if (!navigator.geolocation) {
-      setError("Location is unavailable. Enter coordinates below.");
+      setError("Location is unavailable. Use a device with location access enabled.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setLat(p.coords.latitude.toFixed(7));
         setLon(p.coords.longitude.toFixed(7));
+        setDeviceLocation(true);
       },
       () =>
         setError(
-          "Location permission was not granted. Enter coordinates or use the demo location.",
+          "Allow location access in your browser, then tap Use my location to continue.",
         ),
     );
   }
@@ -442,19 +132,20 @@ export function Checkout() {
       method,
       latitude: Number(lat),
       longitude: Number(lon),
+      voucher_code:voucherCode,
     };
   }
   async function find() {
     setBusy(true);
     setError("");
     try {
-      if (!lat || !lon) throw new Error("Set your location first.");
+      if (!lat || !lon || (method==='delivery'&&!deviceLocation)) throw new Error("Tap Use my location and allow location access before continuing.");
       const result = await post<BranchOption[]>(
         "/checkout/branches",
         payload(),
       );
       setOptions(result);
-      setSelected(result.find((x) => x.recommended)?.id || 0);
+      setSelected(result.some(x=>x.id===selected&&x.eligible)?selected:result.find((x) => x.recommended)?.id || 0);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -462,14 +153,15 @@ export function Checkout() {
     }
   }
   async function order() {
+    if(priceQuote.isFetching||priceQuote.isError||!priceQuote.data){setError('Wait for the latest product prices or correct the quantities in your cart.');return;}
     if (!user) {
       try {
-        sessionStorage.setItem("chinnu-checkout-draft", JSON.stringify({method,address,phone,lat,lon,selected,cart:JSON.stringify(cart),savedAt:Date.now()}));
+        sessionStorage.setItem("chinnu-checkout-draft", JSON.stringify({method,address,phone,lat,lon,deviceLocation,selected,voucherCode,savedAt:Date.now()}));
       } catch {
         setError("Unable to save checkout details. Please enable browser storage before signing in.");
         return;
       }
-      navigate("/login", {state: {returnTo: "/checkout"}});
+      navigate("/login", {state: {returnTo: "/checkout", phone}});
       return;
     }
     setBusy(true);
@@ -484,6 +176,7 @@ export function Checkout() {
           address,
           phone,
           expected_subtotal: subtotal.toFixed(2),
+          expected_discount:branch?.discount||'0',
         },
         requestKey.current,
       );
@@ -507,21 +200,20 @@ export function Checkout() {
       <Container sx={{ py: 8, textAlign: "center" }}>
         <ShoppingEmpty />
         <Typography variant="h4" gutterBottom>
-          Your basket is waiting.
+          Your cart is empty
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 3 }}>
-          Add a few pantry favourites to get started.
+          Add a few items to get started.
         </Typography>
         <Button component={Link} to="/" variant="contained">
-          Explore the shop
+          Start shopping
         </Button>
       </Container>
     );
   return (
     <Container className="customer-checkout" maxWidth="lg" sx={{ py: 5 }}>
-      <span className="eyebrow">YOUR NEXT GROCERY RUN</span>
       <Typography variant="h4" sx={{ mb: 1 }}>
-        Your basket & checkout
+        Your cart
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
         Choose how you receive your groceries, then select a branch.
@@ -530,38 +222,20 @@ export function Checkout() {
         <Stack spacing={3}>
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Typography variant="h6" gutterBottom>
-              1. Review your basket
+              1. Review your items
             </Typography>
             {enriched.map((x) => (
               <div className="cart-row" key={x.variant_id}>
-                <div>
-                  <strong>{x.product?.name || "Unavailable product"}</strong>
+                <div className="cart-thumb">{x.product && <ProductArt product={x.product} />}</div>
+                <div className="cart-name">
+                  {x.product ? <Link to={`/product/${x.product.id}?size=${x.variant_id}`}><strong>{x.product.name}</strong></Link> : <strong>Unavailable product</strong>}
                   <Typography variant="body2" color="text.secondary">
-                    {x.variant?.label} · {money(x.variant?.price || 0)}/
+                    {x.variant && sizeName(x.variant) && `${sizeName(x.variant)} · `}{money(x.variant?.price || 0)}/
                     {x.variant?.unit}
                   </Typography>
                 </div>
-                <TextField
-                  type="number"
-                  label="Qty"
-                  value={x.quantity}
-                  inputProps={{
-                    min: Number(x.variant?.min_qty || 1),
-                    step: Number(x.variant?.step || 1),
-                    max: Number(x.variant?.max_qty || 100),
-                  }}
-                  onChange={(e) =>
-                    setCart(
-                      cart.map((c) =>
-                        c.variant_id === x.variant_id
-                          ? { ...c, quantity: Number(e.target.value) }
-                          : c,
-                      ),
-                    )
-                  }
-                  sx={{ width: 95 }}
-                />
-                <strong>
+                {x.variant && x.product && <QuantityControl variant={x.variant} name={x.product.name} />}
+                <strong className="cart-total">
                   {money(amount(x.variant?.price || 0, x.quantity))}
                 </strong>
                 <Button
@@ -601,12 +275,13 @@ export function Checkout() {
                 key={user.id} userId={user.id} address={address} phone={phone} lat={lat} lon={lon}
                 onSelect={(savedAddress, savedPhone, latitude, longitude) => {
                   setAddress(savedAddress); setPhone(savedPhone); setLat(latitude); setLon(longitude);
+                  setDeviceLocation(Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && latitude!=='' && longitude!=='');
                   setOptions(null); setSelected(0);
                 }}
               />}
               {method === "delivery" && (
                 <TextField
-                  label="Complete delivery address"
+                  label="Delivery address / landmark (optional)"
                   multiline
                   minRows={2}
                   value={address}
@@ -641,38 +316,20 @@ export function Checkout() {
                 >
                   Use my location
                 </Button>
-                <Button
-                  onClick={() => {
-                    setLat("11.3410");
-                    setLon("77.7172");
-                  }}
-                >
-                  Use demo location
-                </Button>
               </Stack>
-              <Stack direction="row" spacing={2}>
-                <TextField
-                  label="Latitude"
-                  type="number"
-                  value={lat}
-                  onChange={(e) => setLat(e.target.value)}
-                  inputProps={{ min: -90, max: 90, step: "any" }}
-                />
-                <TextField
-                  label="Longitude"
-                  type="number"
-                  value={lon}
-                  onChange={(e) => setLon(e.target.value)}
-                  inputProps={{ min: -180, max: 180, step: "any" }}
-                />
-              </Stack>
-              <Typography variant="caption" color="text.secondary">
-                Demo branches are in Erode. Address geocoding is not connected;
-                coordinates or browser location are required.
-              </Typography>
+              {deviceLocation ? (
+                <Alert severity="success" role="status" aria-live="polite">
+                  <strong>Location captured successfully</strong><br />
+                  Your selected location is ready for checkout. Tap “Use my location” if you want to use your current location instead.
+                </Alert>
+              ) : (
+                <Typography variant="caption" color="text.secondary">
+                  Select saved delivery details or tap Use my location. A location is required; the written address is optional.
+                </Typography>
+              )}
               <Button
                 variant="contained"
-                disabled={busy}
+                disabled={busy || !lat || !lon || (method==='delivery'&&!deviceLocation)}
                 onClick={() => void find()}
               >
                 Find available branches
@@ -760,10 +417,14 @@ export function Checkout() {
           <Typography variant="h6" gutterBottom>
             Order summary
           </Typography>
+          <TextField fullWidth label="Voucher code (optional)" value={voucherCode} onChange={e=>setVoucherCode(e.target.value.toUpperCase())} inputProps={{maxLength:40}} helperText="Leave blank for the best eligible automatic offer." sx={{mb:1}}/>
+          <Button disabled={busy||!lat||!lon||(method==='delivery'&&!deviceLocation)} onClick={()=>void find()} sx={{mb:2}}>Apply / refresh offers</Button>
+          {branch?.offer_message&&<Alert severity="warning" sx={{mb:2}}>{branch.offer_message}</Alert>}
           <div className="total-line">
             <span>Products</span>
             <strong>{money(subtotal)}</strong>
           </div>
+          {Number(branch?.discount||0)>0&&<div className="total-line"><span>{branch?.offer_name||'Offer discount'}</span><strong>-{money(branch?.discount||0)}</strong></div>}
           <div className="total-line">
             <span>Delivery</span>
             <strong>
@@ -781,7 +442,7 @@ export function Checkout() {
             <span>
               {branch?.requires_approval ? "Current subtotal" : "Total"}
             </span>
-            <strong>{money(subtotal + displayDelivery)}</strong>
+            <strong>{money(branch?.total??subtotal + displayDelivery)}</strong>
           </div>
           <Alert severity="info" sx={{ my: 3 }}>
             {method === "delivery" ? "Cash on delivery" : "Pay at the shop"}.
@@ -801,7 +462,7 @@ export function Checkout() {
           )}
           {!user && (
             <Typography variant="body2" sx={{ mb: 2 }}>
-              Sign in before placing your order. Your basket will stay here.
+              Sign in before placing your order. Your cart will stay here.
             </Typography>
           )}
           <Button
@@ -810,9 +471,11 @@ export function Checkout() {
             size="large"
             disabled={
               busy ||
+              priceQuote.isFetching || priceQuote.isError || !priceQuote.data ||
               !branch?.eligible ||
+              Boolean(user&&voucherCode&&branch?.offer_message) ||
               !/^[6-9][0-9]{9}$/.test(phone) ||
-              (method === "delivery" && address.trim().length < 8)
+              (method === "delivery" && !deviceLocation)
             }
             onClick={() => void order()}
           >
@@ -844,9 +507,9 @@ export function CustomerOrders() {
   const { user, notify } = useApp(),
     qc = useQueryClient();
   const confirmation = useConfirmDialog();
-  const query = useQuery({
+  const query = usePagedList<Order>({
     queryKey: ["orders", user?.id],
-    queryFn: () => api<Order[]>("/orders"),
+    url:"/orders",
     refetchInterval: 15000,
   });
   async function cancel(o: Order) {
@@ -958,6 +621,7 @@ export function CustomerOrders() {
                 <span>{money(x.line_total)}</span>
               </div>
             ))}
+            {Number(o.discount||0)>0&&<div className="total-line"><span>{o.offer_name||'Offer discount'}</span><strong>-{money(o.discount||0)}</strong></div>}
             <div className="total-line">
               <span>Delivery charge</span>
               <strong>
@@ -1012,6 +676,7 @@ export function CustomerOrders() {
           </Button>
         </Paper>
       )}
+      <PageControls pager={query.pager}/>
     </Container>
   );
 }

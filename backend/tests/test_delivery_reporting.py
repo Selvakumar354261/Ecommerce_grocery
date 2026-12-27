@@ -6,13 +6,14 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import Order, OrderEvent, User, now
 from conftest import login
+from test_saved_addresses import customer as customer_login
 
 
 def setup_report():
-    admin, manager, customer = login(), login('manager@grove.local'), login('customer@grove.local')
+    admin, manager, customer = login('admin@gmail.com'), login('manager@gmail.com'), customer_login('9876543210')
     with SessionLocal.begin() as db:
-        admin_user = db.scalar(select(User).where(User.email == 'admin@grove.local'))
-        customer_user = db.scalar(select(User).where(User.email == 'customer@grove.local'))
+        admin_user = db.scalar(select(User).where(User.email == 'admin@gmail.com'))
+        customer_user = db.scalar(select(User).where(User.role=='customer',User.phone == '9876543210'))
         driver = User(name='DRIVER ONE', email='report-driver@chinnu.local', role='delivery', branch_id=1, active=True)
         other_driver = User(name='DRIVER TWO', email='other-report-driver@chinnu.local', role='delivery', branch_id=2, active=True)
         db.add_all([driver, other_driver]); db.flush()

@@ -1,8 +1,41 @@
 /* Operational UI: restrained CHINNU green, warm gold and clear data hierarchy. */
+.workspace .customer-directory-table { width: 100%; min-width: 0; overflow: visible; }
+.workspace .customer-directory-table table { width: 100%; min-width: 0; table-layout: fixed; }
+.workspace .customer-directory-table .MuiTableCell-root { white-space: normal; overflow-wrap: anywhere; padding: 12px 10px !important; vertical-align: top; }
+.workspace .customer-directory-table .MuiTableHead-root .MuiTableCell-root { white-space: normal; }
+.workspace .customer-directory-table .MuiButton-root { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.workspace .customer-directory-table .MuiChip-root { max-width: 100%; height: auto; min-height: 24px; }
+.workspace .customer-directory-table .MuiChip-label { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 1200px) {
+  .workspace .customer-directory-table { background: transparent; border: 0; box-shadow: none; }
+  .workspace .customer-directory-table table { display: block; }
+  .workspace .customer-directory-table thead { display: none; }
+  .workspace .customer-directory-table tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .workspace .customer-directory-table tbody tr { display: block; min-width: 0; padding: 10px; border: 1px solid #d6e5d8; border-radius: 14px; background: #fff; }
+  .workspace .customer-directory-table .MuiTableCell-root { display: grid; grid-template-columns: 105px minmax(0,1fr); gap: 10px; border: 0; padding: 8px !important; }
+  .workspace .customer-directory-table .MuiTableCell-root::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: #526c59; }
+  .workspace .customer-directory-table .MuiTableCell-root > div { min-width: 0; }
+}
+@media (max-width: 750px) {
+  .workspace .customer-directory-table tbody { grid-template-columns: minmax(0,1fr); }
+}
+.workspace-header-details { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-width: 0; }
+.workspace-header-details > div:first-child { min-width: 0; margin-right: auto; }
+.workspace-header-details strong { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-header-details .MuiTextField-root { flex-shrink: 0; }
+.workspace-main { padding-top: 20px; }
+@media (max-width: 700px) {
+  .topbar:has(#workspace-header-slot) .MuiToolbar-root { flex-wrap: wrap; padding-block: 6px; gap: 8px; }
+  .topbar:has(#workspace-header-slot) .MuiToolbar-root > .MuiBox-root:has(#workspace-header-slot) { order: 3; flex-basis: 100%; }
+  .topbar:has(#workspace-header-slot) .header-actions { margin-left: auto; }
+  .workspace-header-details { gap: 8px; }
+  .workspace-header-details .MuiTextField-root { min-width: 145px !important; }
+  .workspace-header-details .MuiChip-root { font-size: 11px; }
+}
 .workspace .branch-management-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; }
 .workspace .branch-management-card { padding: 24px; border-radius: 18px; display: flex; flex-direction: column; min-width: 0; }
 .branch-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
-.branch-card-icon { width: 44px; height: 44px; border-radius: 12px; background: #edf2e7; color: #214f3b; display: grid; place-items: center; }
+.branch-card-icon { width: 44px; height: 44px; border-radius: 12px; background: #edf2e7; color: #15803d; display: grid; place-items: center; }
 .branch-management-card h6 { font-size: 21px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .branch-card-address { margin-top: 8px !important; font-size: 14px !important; line-height: 1.65 !important; flex: 1; }
 .branch-card-details { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; padding: 18px 0; margin: 18px 0 0; border-top: 1px solid #e7ecdf; }
@@ -21,12 +54,12 @@
 .workspace-profile { padding: 0 8px 22px; margin-bottom: 12px; border-bottom: 1px solid #e6ebdf; }
 .workspace-profile strong { font-size: 13px; overflow-wrap: anywhere; }
 .workspace-profile small { font-size: 11px; }
-.workspace-profile .avatar { flex-shrink: 0; width: 40px; height: 40px; background: #e8efdf; color: #205139; }
+.workspace-profile .avatar { flex-shrink: 0; width: 40px; height: 40px; background: #e8efdf; color: #15803d; }
 .workspace .sidebar-label { color: #77744e; font-size: 10px; margin: 10px 14px 8px; }
 .workspace .nav-item { position: relative; font-size: 13px; padding: 12px 14px; border-radius: 10px; color: #53634e; min-height: 44px; }
-.workspace .nav-item.active { background: #214f3b; color: #fffdf2; box-shadow: 0 3px 10px #214f3b18; }
+.workspace .nav-item.active { background: #15803d; color: #fffdf2; box-shadow: 0 3px 10px #15803d18; }
 .workspace .nav-item.active::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; background: #e2bd66; border-radius: 4px; }
-.workspace .nav-item:not(.active):hover { background: #edf2e7; color: #214f3b; }
+.workspace .nav-item:not(.active):hover { background: #edf2e7; color: #15803d; }
 .workspace .nav-item:focus-visible { outline: 3px solid #b58b3f; outline-offset: 2px; }
 .workspace .sidebar-bottom { font-size: 10px; color: #69775f; }
 .workspace-main { padding: 0 32px 48px; }
@@ -38,7 +71,7 @@
 .workspace-heading h4 { font-size: clamp(25px, 2.5vw, 34px); font-weight: 600; letter-spacing: -1px; line-height: 1.2; }
 .workspace-heading p { font-size: 13px; line-height: 1.7; max-width: 760px; }
 .workspace .MuiButton-root { min-height: 40px; border-radius: 10px; }
-.workspace .MuiButton-contained { box-shadow: 0 3px 10px #214f3b15; }
+.workspace .MuiButton-contained { box-shadow: 0 3px 10px #15803d15; }
 .workspace .MuiButton-outlined { border-color: #afc0aa; }
 .workspace .MuiPaper-outlined { border-color: #dfe6d9; }
 .workspace .MuiTableContainer-root { border-radius: 16px !important; box-shadow: 0 3px 18px #244c2c04; }
@@ -51,15 +84,11 @@
 .workspace .metric span { font-size: 12px; font-weight: 600; color: #57694f; margin-bottom: 20px; }
 .workspace .metric strong { font-size: clamp(25px, 2.6vw, 34px); line-height: 1.15; overflow-wrap: anywhere; }
 .workspace .metric small { font-size: 11px; line-height: 1.6; color: #68745f; }
-.workspace .metric-0 { background: linear-gradient(120deg, #214f3b, #163d2d) !important; }
+.workspace .metric-0 { background: linear-gradient(120deg, #15803d, #14532d) !important; }
 .workspace .metric-0 span, .workspace .metric-0 small { color: #e0ead7; }
 .workspace .metric-0::after { content: ''; position: absolute; width: 32px; height: 3px; border-radius: 2px; background: #ddb861; top: 0; left: 24px; }
 .workspace .dashboard-grid>.MuiPaper-root { border-radius: 18px; }
 .workspace .priority-panel { background: #eef2e5 !important; }
-.workspace .pos-product { border-radius: 14px; gap: 10px; }
-.workspace .pos-product strong { font-size: 15px; }
-.workspace .pos-product small { font-size: 12px; color: #68745f; }
-.workspace .pos-cart { border-radius: 18px; }
 .workspace .MuiInputBase-root { background-color: #ffffff80; }
 @media (max-width: 1150px) and (min-width: 901px) {
   .workspace { grid-template-columns: 210px minmax(0, 1fr); }

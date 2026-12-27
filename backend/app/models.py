@@ -4,6 +4,10 @@ from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, 
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
+# Register additive master tables in the shared metadata used by Alembic/tests.
+from . import master_models
+from . import commission_models
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -21,6 +25,16 @@ class Branch(Base):
     accepting_orders: Mapped[bool] = mapped_column(Boolean, default=True)
     hours: Mapped[str] = mapped_column(String(120), default='09:00–21:00')
 
+
+class VehicleType(Base):
+    __tablename__ = 'vehicle_types'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    name_key: Mapped[str] = mapped_column(String(240), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default='true')
+    delivery_slabs: Mapped[list] = mapped_column(JSON, default=list, server_default='[]')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
 class User(Base):
     __tablename__ = 'users'
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -31,6 +45,12 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default='customer')
     branch_id: Mapped[int | None] = mapped_column(ForeignKey('branches.id'))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+class CustomerCart(Base):
+    __tablename__='customer_carts'
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'),primary_key=True)
+    items: Mapped[list] = mapped_column(JSON,default=list)
+    version: Mapped[int] = mapped_column(Integer,default=0)
 
 class CustomerAddress(Base):
     __tablename__ = 'customer_addresses'
@@ -88,11 +108,14 @@ class Variant(Base):
     label: Mapped[str] = mapped_column(String(80))
     unit: Mapped[str] = mapped_column(String(20))
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    wholesale_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    retail_price_slabs: Mapped[list] = mapped_column(JSON,default=list,server_default='[]')
+    wholesale_price_slabs: Mapped[list] = mapped_column(JSON,default=list,server_default='[]')
     min_qty: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=1)
     step: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=1)
     max_qty: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=100)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    __table_args__ = (CheckConstraint('price > 0 AND step > 0 AND min_qty > 0 AND max_qty >= min_qty'),)
+    __table_args__ = (CheckConstraint('price > 0 AND step > 0 AND min_qty > 0 AND max_qty >= min_qty'),CheckConstraint('wholesale_price IS NULL OR wholesale_price > 0',name='ck_variant_wholesale_price'))
 
 class Stock(Base):
     __tablename__ = 'stock'
@@ -132,6 +155,10 @@ class Order(Base):
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     delivery_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default='0')
+    offer_id: Mapped[int | None] = mapped_column(ForeignKey('offers.id'))
+    offer_name: Mapped[str | None] = mapped_column(String(120))
+    voucher_code: Mapped[str | None] = mapped_column(String(40))
     pickup_code: Mapped[str] = mapped_column(String(8))
     reserved_active: Mapped[bool] = mapped_column(Boolean, default=True)
     coverage_approval_required: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -147,6 +174,35 @@ class Order(Base):
     driver_location_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+class Offer(Base):
+    __tablename__ = 'offers'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str | None] = mapped_column(String(40), unique=True)
+    discount_type: Mapped[str] = mapped_column(String(20))
+    value: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    min_spend: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default='0')
+    max_discount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    branch_ids: Mapped[list] = mapped_column(JSON, default=list, server_default='[]')
+    product_ids: Mapped[list] = mapped_column(JSON, default=list, server_default='[]')
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    total_limit: Mapped[int | None] = mapped_column(Integer)
+    per_customer_limit: Mapped[int | None] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default='true')
+    __table_args__ = (CheckConstraint("discount_type IN ('fixed','percent') AND value > 0 AND (discount_type != 'percent' OR value <= 99) AND min_spend >= 0 AND (max_discount IS NULL OR max_discount > 0) AND (total_limit IS NULL OR total_limit > 0) AND (per_customer_limit IS NULL OR per_customer_limit > 0) AND (starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at)", name='ck_offer_rules'),)
+
+
+class OfferRedemption(Base):
+    __tablename__ = 'offer_redemptions'
+    order_id: Mapped[int] = mapped_column(ForeignKey('orders.id'), primary_key=True)
+    offer_id: Mapped[int] = mapped_column(ForeignKey('offers.id'), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    discount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (CheckConstraint('discount > 0', name='ck_offer_redemption_discount'),)
+
 
 class OrderCollection(Base):
     __tablename__ = 'order_collections'
@@ -185,6 +241,10 @@ class POSCustomer(Base):
     mobile: Mapped[str] = mapped_column(String(10), unique=True, index=True)
     public_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(100))
+    address: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    ration_card_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    referred_by_mobile: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    customer_type: Mapped[str] = mapped_column(String(20), default='retailer', server_default='retailer')
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -195,6 +255,8 @@ class Sale(Base):
     actor_id: Mapped[int] = mapped_column(ForeignKey('users.id'))
     shift_id: Mapped[int] = mapped_column(ForeignKey('shifts.id'), index=True)
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    subtotal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    reward_discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default='0')
     refunded: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     payment_method: Mapped[str] = mapped_column(String(20), default='cash')
     amount_tendered: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
@@ -203,6 +265,7 @@ class Sale(Base):
     customer_name: Mapped[str] = mapped_column(String(100))
     customer_mobile: Mapped[str] = mapped_column(String(10), index=True)
     customer_code: Mapped[str] = mapped_column(String(20))
+    customer_type: Mapped[str] = mapped_column(String(20), default='retailer', server_default='retailer')
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
 class SaleItem(Base):
@@ -216,6 +279,19 @@ class SaleItem(Base):
     returned: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=0)
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    reward_discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default='0')
+
+class ReferralRewardEntry(Base):
+    __tablename__='referral_reward_entries'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mobile: Mapped[str] = mapped_column(String(10), index=True)
+    sale_id: Mapped[int] = mapped_column(ForeignKey('sales.id'), index=True)
+    buyer_id: Mapped[int | None] = mapped_column(ForeignKey('pos_customers.id'), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14,2))
+    operation_key: Mapped[str] = mapped_column(String(120), unique=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 class SalePayment(Base):
     __tablename__ = 'sale_payments'

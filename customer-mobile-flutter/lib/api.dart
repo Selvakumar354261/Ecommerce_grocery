@@ -5,7 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 const server = String.fromEnvironment(
   'API_URL',
-  defaultValue: 'http://10.0.2.2:8080/api/v1',
+  defaultValue: 'https://grocery.zayrove.com/api/v1',
 );
 
 class Api {

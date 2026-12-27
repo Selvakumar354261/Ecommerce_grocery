@@ -15,9 +15,11 @@ def reset(monkeypatch):
     os.environ['DEMO_PASSWORD']='DemoGrocery!2026'
     seed()
 
-def login(email='admin@grove.local'):
+def login(email='admin@gmail.com'):
     client=TestClient(app)
-    if email=='customer@grove.local':
+    if email=='customer@gmail.com':
+        with SessionLocal.begin() as db:
+            db.execute(text("UPDATE users SET phone='9876543210' WHERE email='customer@gmail.com'"))
         requested=client.post('/api/v1/auth/otp/request',json={'phone':'9876543210'}).json()
         r=client.post('/api/v1/auth/otp/verify',json={'phone':'9876543210','otp':requested['development_otp'],'name':'Demo Customer','email':email})
     else:

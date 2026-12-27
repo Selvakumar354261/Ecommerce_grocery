@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chinnu_customer/api.dart';
 import 'package:chinnu_customer/main.dart';
+import 'package:chinnu_customer/cart_controller.dart';
 
 class ShopApi extends Api {
   @override
@@ -21,7 +22,19 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(home: Store(api: ShopApi())));
+    final api = ShopApi();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Store(
+          api: api,
+          cartController: CustomerCartController(
+            api,
+            read: (_) async => null,
+            write: (_, _) async {},
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Basket'), findsOneWidget);
