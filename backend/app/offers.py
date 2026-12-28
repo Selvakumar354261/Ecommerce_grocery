@@ -400,16 +400,21 @@ def admin(user=Depends(current_user)):
     require(user,('admin',));return user
 
 
-def display(db,offer):
+def display(db,offer,book=None):
+    from .offer_profit import report
     data={c.name:str(getattr(offer,c.name)) if isinstance(getattr(offer,c.name),Decimal) else getattr(offer,c.name) for c in Offer.__table__.columns}
     count,saved=db.execute(select(func.count(),func.coalesce(func.sum(OfferRedemption.discount),0)).where(OfferRedemption.offer_id==offer.id)).one()
     state='paused' if not offer.active else 'scheduled' if offer.starts_at and offer.starts_at>now() else 'expired' if offer.ends_at and offer.ends_at<=now() else 'exhausted' if offer.total_limit and count>=offer.total_limit else 'active'
-    return {**data,'uses':count,'saved':str(cash(saved)),'state':state}
+    # Costs and prices change after an offer is saved, so a running one is checked again each time.
+    losing=report(db,offer,book)['loss'] if state in ('active','scheduled') else 0
+    return {**data,'uses':count,'saved':str(cash(saved)),'state':state,'losing':losing}
 
 
 @router.get('')
 def listing(user=Depends(admin),db=Depends(database),paging:PageQuery=Depends(PageQuery)):
-    return paging.result([display(db,o) for o in db.scalars(paging.query(db,select(Offer).order_by(Offer.id.desc())))])
+    from .offer_profit import goods
+    book=goods(db)
+    return paging.result([display(db,o,book) for o in db.scalars(paging.query(db,select(Offer).order_by(Offer.id.desc())))])
 
 
 def check_targets(db,data):
@@ -428,11 +433,15 @@ def check_targets(db,data):
 
 
 def save(data,db,user,ident=None):
+    from .offer_profit import refusal as loses,report
     from .services import audit,get_or_404
     offer=get_or_404(db,Offer,ident,True) if ident else None
     check_targets(db,data)
     if data.code and db.scalar(select(Offer.id).where(Offer.code==data.code,Offer.id!=(ident or -1))):raise HTTPException(422,'This voucher code is already used. Choose another code.')
     if offer and data.total_limit and data.total_limit<used(db,offer.id):raise HTTPException(422,'The total limit cannot be lower than the number already used.')
+    # A paused offer costs nothing, so it can always be saved, and a losing one can always be paused.
+    problem=loses(report(db,SimpleNamespace(**data.columns()))) if data.active else ''
+    if problem:raise HTTPException(422,problem)
     if offer:
         for field,value in data.columns().items():setattr(offer,field,value)
     else:offer=Offer(**data.columns());db.add(offer)
@@ -446,6 +455,20 @@ def create(data:OfferIn,user=Depends(admin),db=Depends(database)):return save(da
 
 @router.put('/{ident}')
 def update(ident:int,data:OfferIn,user=Depends(admin),db=Depends(database)):return save(data,db,user,ident)
+
+
+@router.get('/margins')
+def margins(user=Depends(admin),db=Depends(database)):
+    """Cost and selling prices of everything on sale, shown beside the products while choosing them."""
+    q=select(Variant).join(Product,Product.id==Variant.product_id).where(Variant.active==True,Product.active==True).order_by(Variant.id)
+    return [{'variant_id':v.id,**{key:None if getattr(v,key) is None else str(getattr(v,key)) for key in ('price','wholesale_price','cost_price')}} for v in db.scalars(q)]
+
+
+@router.post('/profit')
+def profit(data:OfferIn,user=Depends(admin),db=Depends(database)):
+    """What this offer would leave of the profit on each product. Saves nothing."""
+    from .offer_profit import report
+    check_targets(db,data);return report(db,SimpleNamespace(**data.columns()))
 
 
 @router.get('/slow-products')
@@ -502,7 +525,7 @@ def example(data:OfferIn,user=Depends(admin),db=Depends(database)):
     lines=[]
     def put(found,quantity):
         if not found:raise HTTPException(422,'None of the chosen products has a price yet, so no example can be shown.')
-        lines.append(priced_line(*found,allowed(found[0],quantity),customer_type));lines[-1]['name']=option_name(*found)
+        lines.append(priced_line(*found,allowed(found[0],quantity),customer_type));lines[-1].update(name=option_name(*found),cost=found[0].cost_price)
     if kind=='combo':
         for slot in rules['combo']:put(pick([slot['product_id']] if slot['product_id'] else [],[slot['variant_id']] if slot['variant_id'] else []),Decimal(slot['quantity']))
     elif kind=='buy_get':
@@ -518,6 +541,8 @@ def example(data:OfferIn,user=Depends(admin),db=Depends(database)):
         price=(found[0].wholesale_price if customer_type=='wholesaler' else found[0].price) if found else Decimal(1)
         put(found,max(Decimal(1),(goal/price).to_integral_value(ROUND_CEILING)))
     saving,_=benefit(offer,lines);whole=total(lines)
-    note=''
+    note='';earned=None
+    if all(x['cost'] is not None for x in lines):
+        left=whole-saving-sum((x['cost']*x['quantity'] for x in lines),ZERO);earned={'amount':str(cash(left)),'percent':str((left/(whole-saving)*100).quantize(Decimal('.1')))}
     if not saving:note=f'These items normally cost {rupees(whole)}, so a combo price of {rupees(offer.value)} saves nothing. Use a lower price.' if kind=='combo' else 'One product alone does not reach this offer, so no example can be shown.'
-    return {'lines':[{'name':x['name'],'unit':x['unit'],'quantity':plain(x['quantity']),'line_total':str(x['line_total'])} for x in lines],'subtotal':str(whole),'saving':str(saving),'total':str(whole-saving),'note':note}
+    return {'lines':[{'name':x['name'],'unit':x['unit'],'quantity':plain(x['quantity']),'line_total':str(x['line_total'])} for x in lines],'subtotal':str(whole),'saving':str(saving),'total':str(whole-saving),'profit':earned,'note':note}

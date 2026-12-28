@@ -15,7 +15,7 @@ For writes that create financial or stock effects, send a unique `Idempotency-Ke
 | Orders | GET /orders, GET /orders/{id}, POST /orders/{id}/transition, POST /orders/{id}/payment |
 | Stock | GET /inventory?branch_id=, GET /movements?branch_id=, POST /inventory/change |
 | POS | POST /sales, GET /sales?branch_id=, POST /sales/{id}/returns |
-| Offers | GET /offers (public, running), GET/POST /admin/offers, PUT /admin/offers/{id}, POST /admin/offers/example, GET /admin/offers/slow-products?days=&branch_id=, GET /admin/offers/{id}/customers. POST /sales and /pos/rewards/quote accept voucher_code and skip_offer; a sale with an offer must send expected_offer_discount |
+| Offers | GET /offers (public, running), GET/POST /admin/offers, PUT /admin/offers/{id}, POST /admin/offers/example, POST /admin/offers/profit (margins left by a draft), GET /admin/offers/margins, GET /admin/offers/slow-products?days=&branch_id=, GET /admin/offers/{id}/customers. POST /sales and /pos/rewards/quote accept voucher_code and skip_offer; a sale with an offer must send expected_offer_discount |
 | Festive animations | GET /festival (public, today's festival or null), GET /admin/festivals, PUT /admin/festivals/{id} (admin) |
 | Shifts | GET /shifts?branch_id=, POST /shifts/open, POST /shifts/{id}/close, POST /shifts/{id}/approve-close (branch manager or admin) |
 | Counts | GET /stock-counts?branch_id=, POST /stock-counts, POST /stock-counts/{id}/approve or /reject |

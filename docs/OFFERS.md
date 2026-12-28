@@ -24,6 +24,29 @@ The page shows the offer in one sentence and an example bill at today's prices. 
 example is priced by the same code as a real bill. It warns when a combo price is not
 cheaper than buying the items separately.
 
+## Profit check
+
+Every product in the picker and every slow seller shows its profit at normal prices. The
+panel **Your profit with this offer** then lists each product with its cost, its profit now
+and what the offer leaves, losses first.
+
+- Each product is checked on the bill where it earns the least: the smallest one that gets
+  the offer, at every quantity price, for the retail and wholesale prices the offer can meet.
+  Online orders use retail prices.
+- The goods of one offer count together. A free item is fine while the paid ones cover its cost.
+  In a mixed or gift offer, the least profitable combination counts. In a combo, the size that costs most counts.
+- An offer that would lose money cannot be saved while it is on; the server refuses it.
+  **Change it to…** lowers it to the largest safe amount, where the product with the least
+  profit only covers its cost. **Take out the losing products** keeps the rest; if the offer covered
+  everything, products in new groups are then not included.
+- A paused offer can always be saved, so a losing one can be paused but not switched on.
+- Products without a cost price cannot be checked. They are counted and named, and do not stop the offer.
+- Costs and prices can change later. The offer list then marks a running offer with "Loses money on …";
+  it is not paused or reduced by itself, because customers have already been promised it.
+- Referral rewards and cashier commission are not part of the check.
+
+Costs and profit are shown to administrators only, never to cashiers or customers.
+
 ## Slow sellers
 
 While making an offer, the page lists up to 12 products that are in stock but sell the

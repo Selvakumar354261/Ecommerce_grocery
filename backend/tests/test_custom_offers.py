@@ -59,7 +59,7 @@ def test_mixed_products_give_the_cheapest_free_and_loose_goods_count_by_weight()
 def test_second_item_half_price_and_a_different_free_product():
     admin=login();till=login('cashier@gmail.com')
     half=buy_get(admin,1,1,'50',variant_ids=[1]);assert saving(till,(1,2))=='39.00'
-    assert admin.put(f"/api/v1/admin/offers/{half['id']}",json={k:v for k,v in half.items() if k not in ('id','uses','saved','state')}|{'active':False}).status_code==200
+    assert admin.put(f"/api/v1/admin/offers/{half['id']}",json={k:v for k,v in half.items() if k not in ('id','uses','saved','state','losing')}|{'active':False}).status_code==200
     buy_get(admin,1,1,variant_ids=[2],rules={'get_variant_ids':[11]})
     assert saving(till,(2,1))=='0' and saving(till,(11,2))=='0'
     assert saving(till,(2,1),(11,2))=='62.00' and saving(till,(2,2),(11,3))=='124.00'

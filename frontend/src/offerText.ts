@@ -15,7 +15,7 @@ export type PublicOffer = {
 };
 export type Offer = PublicOffer & {
   code: string | null; channel: Channel; customer_mobiles: string[]; starts_at: string | null; total_limit: number | null; per_customer_limit: number | null;
-  active: boolean; uses: number; saved: string; state: "active" | "paused" | "scheduled" | "expired" | "exhausted";
+  active: boolean; uses: number; saved: string; losing: number; state: "active" | "paused" | "scheduled" | "expired" | "exhausted";
 };
 type Size = { id: number; label: string; unit: string };
 type Item = { id: number; name: string; category: string; variants: Size[] };
@@ -91,7 +91,7 @@ export function includes(o: PublicOffer, product: Pick<Item, "id" | "category"> 
 }
 
 /* ---- The form ---- */
-export type Draft = Omit<Offer, "id" | "uses" | "saved" | "state" | "value" | "max_discount" | "starts_at" | "ends_at" | "total_limit" | "per_customer_limit" | "code" | "rules"> & {
+export type Draft = Omit<Offer, "id" | "uses" | "saved" | "losing" | "state" | "value" | "max_discount" | "starts_at" | "ends_at" | "total_limit" | "per_customer_limit" | "code" | "rules"> & {
   value: string; max_discount: string; starts_at: string; ends_at: string; total_limit: string; per_customer_limit: string; code: string; voucher: boolean; chosen: boolean;
   per_item: boolean; buy_quantity: string; get_quantity: string; how: "same" | "mix" | "other"; get_product_ids: number[]; get_variant_ids: number[]; max_per_bill: string; combo: ComboItem[]; tiers: Tier[];
 };

@@ -6,6 +6,7 @@ import Check from "@mui/icons-material/Check";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import TrendingDown from "@mui/icons-material/TrendingDown";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, money, post, quantity } from "./api";
 import { useApp } from "./context";
@@ -14,6 +15,7 @@ import { categoriesOf } from "./store/StoreHeader";
 import { useScroller } from "./store/useScroller";
 import type { Branch } from "./types";
 import { blank, bodyOf, changeKind, channelText, conditions, dealProblem, draftOf, groupText, headline, namer, problemOf, sentence, type Channel, type Draft, type Group, type Kind, type Offer, toggleSeller, hasSeller, type PublicOffer, type SlowSeller, type Tier } from "./offerText";
+import { MarginsProvider, Margin, ProfitPanel, Verdict, useProfit } from "./OfferProfit";
 import { CustomersField, ProductField, ProductsField } from "./OfferFields";
 import { OfferArt, Ticket } from "./OfferTicket";
 import { Heading } from "./workspace/shared";
@@ -37,7 +39,7 @@ function KindCards({ value, onChange }: { value?: Kind; onChange: (kind: Kind) =
   );
 }
 
-type Example = { lines: { name: string; unit: string; quantity: string; line_total: string }[]; subtotal: string; saving: string; total: string; note: string };
+type Example = { lines: { name: string; unit: string; quantity: string; line_total: string }[]; subtotal: string; saving: string; total: string; profit: { amount: string; percent: string } | null; note: string };
 
 /** A small paper bill, priced by the server exactly like a real one. */
 function ExampleBill({ draft }: { draft: Draft }) {
@@ -48,7 +50,7 @@ function ExampleBill({ draft }: { draft: Draft }) {
   if (waiting) return <p className="offer-wait">{waiting}</p>;
   if (query.isError) return <Alert severity="warning">{query.error.message}</Alert>;
   if (!query.data) return <p className="offer-wait">Working out an example…</p>;
-  const { lines, subtotal, saving, total, note } = query.data;
+  const { lines, subtotal, saving, total, profit, note } = query.data;
   return (
     <>
       <div className="offer-bill" aria-label="Example bill" role="status">
@@ -58,6 +60,7 @@ function ExampleBill({ draft }: { draft: Draft }) {
         <div><span>Usual total</span><span>{money(subtotal)}</span></div>
         <div className="less"><span>Offer</span><span>−{money(saving)}</span></div>
         <div className="pays"><span>Customer pays</span><strong key={total}>{money(total)}</strong></div>
+        {profit && <div className={Number(profit.amount) < 0 ? "earns loss" : "earns"}><span>{Number(profit.amount) < 0 ? "You lose" : "You earn"}</span><span>{money(Math.abs(Number(profit.amount)))}{Number(profit.amount) < 0 ? "" : ` (${profit.percent}%)`}</span></div>}
       </div>
       {note && <Alert severity="warning">{note}</Alert>}
     </>
@@ -88,6 +91,7 @@ function SlowSellers({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
                 <strong>{s.name}</strong>
                 <span className="slow-sold">{Number(s.sold) ? `${quantity(s.sold)} ${s.unit} sold` : "No sales"}{s.since ? ` since it came on ${arrived(s.since)}` : ` in ${days} days`}</span>
                 <span>{quantity(s.stock)} {s.unit} in stock, worth {money(s.value)}</span>
+                <Margin sizes={[s.variant_id]} />
                 <span className="slow-add">{on ? <><Check fontSize="small" />In this offer</> : <><Add fontSize="small" />Add to offer</>}</span>
               </button>
             );
@@ -105,6 +109,7 @@ function Builder({ start, id, branches, close }: { start: Draft; id: number | nu
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => { window.scrollTo(0, 0); top.current?.focus({ preventScroll: true }); }, []);
   const set = (part: Partial<Draft>) => { setDraft((d) => ({ ...d, ...part })); setError(""); };
+  const check = useProfit(draft);
   const kind = draft.discount_type, names = namer(catalogue), wrong = problemOf(draft), body = bodyOf(draft);
   const shown = { ...body, id: 0 } as PublicOffer, changed = JSON.stringify(draft) !== JSON.stringify(start);
   const step = (i: number, part: Partial<Tier>) => set({ tiers: draft.tiers.map((t, n) => (n === i ? { ...t, ...part } : t)) });
@@ -179,6 +184,8 @@ function Builder({ start, id, branches, close }: { start: Draft; id: number | nu
             </>}
           </Paper>}
 
+          <ProfitPanel draft={draft} check={check} onChange={(d) => { setDraft(d); setError(""); }} />
+
           <Paper variant="outlined" component="section">
             <h2>For whom and where?</h2>
             <div className="offer-row">
@@ -205,6 +212,7 @@ function Builder({ start, id, branches, close }: { start: Draft; id: number | nu
           <TextField label="Offer name" value={draft.name} placeholder={headline(body)} onChange={(e) => set({ name: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 120 } }} helperText="Shown on bills and in the shop" />
           <Ticket kind={kind} big={headline(body)} name={body.name}>{!dealProblem(draft) && <p>{sentence(shown, names)}</p>}</Ticket>
           <ExampleBill draft={draft} />
+          <Verdict check={check} combo={kind === "combo"} />
           <FormControlLabel control={<Switch checked={draft.active} onChange={(e) => set({ active: e.target.checked })} />} label={draft.active ? "Offer is on" : "Offer is paused"} />
           {tried && wrong && <Alert severity="warning">{wrong}</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
@@ -220,7 +228,7 @@ export default function Offers({ branches }: { branches: Branch[] }) {
   const [open, setOpen] = useState<{ draft: Draft; id: number | null } | null>(null), [busy, setBusy] = useState(false);
   const query = usePagedList<Offer>({ queryKey: ["admin-offers"], url: "/admin/offers" });
   const names = namer(catalogue), branch = (id: number) => branches.find((b) => b.id === id)?.name ?? "a closed branch";
-  if (open) return <Builder start={open.draft} id={open.id} branches={branches} close={() => setOpen(null)} />;
+  if (open) return <MarginsProvider><Builder start={open.draft} id={open.id} branches={branches} close={() => setOpen(null)} /></MarginsProvider>;
   async function toggle(o: Offer) {
     setBusy(true);
     try {
@@ -240,6 +248,7 @@ export default function Offers({ branches }: { branches: Branch[] }) {
             <Chip size="small" className={"offer-state " + o.state} label={states[o.state]} />
             <p>{sentence(o, names)}</p>
             <ul>{o.code && <li className="code">Code {o.code}</li>}{conditions(o, branch).map((x) => <li key={x}>{x}</li>)}</ul>
+            {!!o.losing && <p className="offer-loss"><TrendingDown /><span>{o.discount_type === "combo" ? "Loses money at today’s cost." : `Loses money on ${o.losing} ${o.losing === 1 ? "product" : "products"} at today’s cost.`} Change or pause it.</span></p>}
             <p className="offer-used">{o.uses ? <>Used {o.uses} {o.uses === 1 ? "time" : "times"} · customers saved <strong>{money(o.saved)}</strong></> : "Not used yet"}</p>
             <div className="offer-acts">
               <Button size="small" disabled={busy} onClick={() => setOpen({ draft: draftOf(o), id: o.id })} aria-label={`Change ${o.name}`}>Change</Button>
