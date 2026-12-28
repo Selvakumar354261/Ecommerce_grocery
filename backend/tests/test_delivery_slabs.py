@@ -36,9 +36,13 @@ def test_branch_slabs_quote_and_order_match(monkeypatch):
     quoted=client.post('/api/v1/checkout/branches',json=basket)
     branch=next(b for b in quoted.json() if b['id']==1)
     assert Decimal(branch['delivery_fee'])==60
-    placed=client.post('/api/v1/orders',json={**basket,'branch_id':1,'address':'Complete customer address','phone':'9876543210'},headers={'Idempotency-Key':'slab-order'})
+    placed=client.post('/api/v1/orders',json={**basket,'branch_id':1,'address':'','phone':'9876543210'},headers={'Idempotency-Key':'slab-order'})
     assert placed.status_code==201,placed.text
     order=client.get(f"/api/v1/orders/{placed.json()['id']}").json()
     assert Decimal(order['delivery_fee'])==60
+    assert order['address']==''
+    missing_location={**basket,'branch_id':1,'phone':'9876543210'}
+    del missing_location['latitude']
+    assert client.post('/api/v1/orders',json=missing_location,headers={'Idempotency-Key':'missing-location'}).status_code==422
     pickup=client.post('/api/v1/checkout/branches',json={**basket,'method':'pickup'}).json()
     assert all(Decimal(b['delivery_fee'])==0 for b in pickup)

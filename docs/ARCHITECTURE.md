@@ -36,9 +36,11 @@ Delivery: `placed -> confirmed -> preparing -> ready -> dispatched -> completed`
 
 Pickup: `placed -> confirmed -> preparing -> ready -> completed` with code verification.
 
+A dispatched delivery that could not be completed is returned to the branch by a manager: `retry_delivery` reserves its stock again and moves it to ready, while `cancel_delivery` (unpaid orders only) returns the stock and closes the order. Both need a note and write `delivery_return` stock movements. Confirm the goods are physically back first, and record any damage separately.
+
 An order can be cancelled while placed/confirmed/preparing/ready if unpaid. Customer self-cancellation is allowed only while placed. Staff may cancel later before dispatch with a recorded event. Cash collection is allowed at ready/dispatched. Completion requires paid status. No integrated electronic payment exists in this release.
 
-Unconfirmed orders expire after RESERVATION_MINUTES (default 30). Confirmed orders do not auto-expire; staff must monitor and explicitly resolve them. Staff status changes are polled every 15 seconds by active web screens. There are no SMS, email, push, driver, or mapping-provider integrations.
+Unconfirmed orders expire after the reservation time in Workspace > Settings (default 1 hour). Confirmed orders do not auto-expire; staff must monitor and explicitly resolve them. Staff status changes are polled every 15 seconds by active web screens. There are no SMS, email, push, driver, or mapping-provider integrations.
 
 ## Branch recommendation
 
@@ -60,7 +62,7 @@ POS returns currently return the full remaining quantity of a selected sale line
 
 ## Reporting definitions
 
-Net realised sales = POS totals minus POS refunds + completed online order totals. Online order totals include delivery charges. Orders are not copied into POS sales, preventing double counting. The dashboard shows all-time totals and a 7-day IST trend attributed to transaction creation date. This is an operational report, not a statutory accounting ledger. CSV includes original totals, refunds, net realised amount, and statuses.
+Net realised sales = POS totals minus POS refunds plus exchange replacement goods + completed online order totals. Online order totals include delivery charges. Orders are not copied into POS sales, preventing double counting. The dashboard shows all-time totals and a 7-day IST trend attributed to transaction creation date. This is an operational report, not a statutory accounting ledger. CSV includes original totals, refunds, net realised amount, and statuses.
 
 ## Design references
 

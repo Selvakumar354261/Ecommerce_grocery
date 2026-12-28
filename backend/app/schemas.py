@@ -32,19 +32,32 @@ class CartIn(BaseModel):
             raise ValueError('Combine quantities for the same variant into one line.')
         return self
 
+class SavedCartIn(BaseModel):
+    items: list[LineIn] = Field(default_factory=list,max_length=100)
+    version: int = Field(ge=0)
+    @model_validator(mode='after')
+    def unique_items(self):
+        if len({x.variant_id for x in self.items})!=len(self.items):raise ValueError('Each selling option must appear only once.')
+        return self
+
+class CartMergeIn(BaseModel):
+    items: list[LineIn] = Field(default_factory=list,max_length=100)
+
 class EligibilityIn(CartIn):
+    voucher_code: str = Field(default='',max_length=40)
     method: Literal['delivery','pickup']
     latitude: float = Field(ge=-90,le=90)
     longitude: float = Field(ge=-180,le=180)
 
 class OrderIn(EligibilityIn):
+    expected_discount: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
     branch_id: int = Field(gt=0)
     address: str = Field(default='',max_length=500)
     phone: str = Field(pattern=r'^\+?[0-9 ()-]{8,20}$')
     expected_subtotal: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
 
 class TransitionIn(BaseModel):
-    action: Literal['approve_coverage','reject_coverage','reject','confirm','prepare','ready','dispatch','deliver','collect','cancel']
+    action: Literal['approve_coverage','reject_coverage','reject','confirm','prepare','ready','dispatch','deliver','collect','cancel','retry_delivery','cancel_delivery']
     pickup_code: str = Field(default='',max_length=6,pattern=r'^(?:|[0-9]{6})$')
     note: str = Field(default='',max_length=500)
     delivery_charge: Decimal | None = Field(default=None,ge=0,le=100000,max_digits=12,decimal_places=2)
@@ -55,6 +68,8 @@ class TransitionIn(BaseModel):
             raise ValueError('Delivery charge and estimated delivery days are required for approval.')
         if self.action in ('reject_coverage','reject') and len(self.note.strip())<3:
             raise ValueError('Enter a rejection reason for the customer.')
+        if self.action in ('retry_delivery','cancel_delivery') and len(self.note.strip())<3:
+            raise ValueError('Enter what happened with this delivery.')
         if self.action!='approve_coverage' and (self.delivery_charge is not None or self.estimated_delivery_days is not None):
             raise ValueError('Delivery details are only accepted during coverage approval.')
         return self
@@ -71,12 +86,30 @@ class OrderPaymentIn(BaseModel):
 
 class SaleIn(CartIn):
     branch_id: int = Field(gt=0)
+    customer_id:int|None=Field(default=None,gt=0)
+    customer_type:Literal['retailer','wholesaler']|None=None
+    reward_discount:Decimal=Field(default=Decimal('0'),ge=0,le=10000000,max_digits=12,decimal_places=2)
     customer_mobile: str = Field(pattern=r'^[6-9][0-9]{9}$')
     customer_name: str | None = Field(default=None,min_length=2,max_length=100)
     payment_method: Literal['cash','card','upi','split'] = 'cash'
     payments: list[SalePaymentIn] = Field(default_factory=list,max_length=3)
     amount_tendered: Decimal | None = Field(default=None,ge=0,le=10000000,max_digits=12,decimal_places=2)
     expected_subtotal: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
+
+
+class POSCustomerPrepareIn(BaseModel):
+    branch_id:int=Field(gt=0)
+    customer_mobile:str=Field(pattern=r'^[6-9][0-9]{9}$')
+    customer_name:str|None=Field(default=None,min_length=2,max_length=100)
+    customer_address:str|None=Field(default=None,max_length=1000)
+    customer_type:Literal['retailer','wholesaler']|None=None
+    ration_card_number:str|None=Field(default=None,max_length=50)
+    referred_by_mobile:str|None=Field(default=None,pattern=r'^[6-9][0-9]{9}$')
+
+    @model_validator(mode='after')
+    def referral_is_other_customer(self):
+        if self.referred_by_mobile==self.customer_mobile:raise ValueError('A customer cannot refer themselves.')
+        return self
 
 class StockIn(BaseModel):
     branch_id: int = Field(gt=0)
@@ -87,26 +120,42 @@ class StockIn(BaseModel):
 
 class CustomerAddressIn(BaseModel):
     label: str = Field(min_length=1,max_length=80)
-    address: str = Field(min_length=8,max_length=500)
+    address: str = Field(default='',max_length=500)
     phone: str = Field(pattern=r'^[6-9][0-9]{9}$')
     latitude: Decimal = Field(ge=-90,le=90,max_digits=10,decimal_places=7)
     longitude: Decimal = Field(ge=-180,le=180,max_digits=10,decimal_places=7)
     @model_validator(mode='after')
     def clean(self):
         self.label=self.label.strip();self.address=self.address.strip()
-        if not self.label or len(self.address)<8:raise ValueError('Enter a label and complete address.')
+        if not self.label:raise ValueError('Enter a location label.')
         return self
 
+from .native_details import ProductDetails as AdditionalProductDetails, PartyDetails
+
+class QuantityPriceSlab(BaseModel):
+    from_qty: Decimal = Field(gt=0,le=100000,max_digits=14,decimal_places=3)
+    price: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
+
 class VariantIn(BaseModel):
+    details: AdditionalProductDetails | None = None
     sku: str = Field(min_length=2,max_length=60)
     label: str = Field(min_length=1,max_length=80)
-    unit: Literal['pack','kg','litre','piece']
+    unit: str = Field(min_length=1,max_length=20)
     price: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
+    wholesale_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
+    retail_price_slabs: list[QuantityPriceSlab] = Field(default_factory=list,max_length=50)
+    wholesale_price_slabs: list[QuantityPriceSlab] = Field(default_factory=list,max_length=50)
     min_qty: Decimal = Field(default=1,gt=0,max_digits=14,decimal_places=3)
     step: Decimal = Field(default=1,gt=0,max_digits=14,decimal_places=3)
     max_qty: Decimal = Field(default=100,gt=0,max_digits=14,decimal_places=3)
     @model_validator(mode='after')
     def limits(self):
+        if self.wholesale_price_slabs and self.wholesale_price is None:raise ValueError('Set a default wholesale price before adding wholesale price slabs.')
+        for slabs in (self.retail_price_slabs,self.wholesale_price_slabs):
+            thresholds=[s.from_qty for s in slabs]
+            if thresholds!=sorted(set(thresholds)):raise ValueError('Price slab quantities must be unique and in ascending order.')
+            if any(q<self.min_qty or q>self.max_qty or (q-self.min_qty)%self.step!=0 for q in thresholds):raise ValueError('Price slab thresholds must follow the selling option quantity limits and increment.')
+        if 'wholesale_price' in self.model_fields_set and self.wholesale_price is None:raise ValueError('Enter a positive wholesale selling price; it cannot be cleared.')
         if self.max_qty < self.min_qty: raise ValueError('Maximum must be at least minimum.')
         if self.unit in ('pack','piece') and any(v != v.to_integral_value() for v in (self.min_qty,self.step,self.max_qty)):
             raise ValueError('Pack and piece quantities must be whole numbers.')
@@ -129,18 +178,24 @@ class ProductUpdateIn(ProductDetailsIn):
 
 class PriceIn(BaseModel):
     price: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
+    wholesale_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
+    @model_validator(mode='after')
+    def wholesale(self):
+        if 'wholesale_price' in self.model_fields_set and self.wholesale_price is None:raise ValueError('Enter a positive wholesale selling price; it cannot be cleared.')
+        return self
 
 class DeliverySlabIn(BaseModel):
     up_to_km: Decimal = Field(gt=0,le=500,max_digits=5,decimal_places=2)
     fee: Decimal = Field(ge=0,le=10000,max_digits=7,decimal_places=2)
 
 class BranchIn(BaseModel):
+    stock_location_name: str | None = Field(default=None,max_length=260)
     name: str = Field(min_length=2,max_length=120)
     address: str = Field(min_length=3,max_length=500)
     latitude: float = Field(ge=-90,le=90)
     longitude: float = Field(ge=-180,le=180)
     radius_km: Decimal = Field(gt=0,le=500)
-    delivery_fee: Decimal = Field(ge=0,le=10000)
+    delivery_fee: Decimal = Field(default=Decimal('30'),ge=0,le=10000)
     delivery_slabs: list[DeliverySlabIn] = Field(default_factory=list,max_length=30)
     hours: str = Field(default='09:00–21:00',max_length=120)
     accepting_orders: bool = True
@@ -193,6 +248,7 @@ class QuantityIn(BaseModel):
     quantity: Decimal = Field(gt=0,le=100000,max_digits=14,decimal_places=3)
 
 class SupplierIn(BaseModel):
+    details: PartyDetails | None = None
     name: str = Field(min_length=2,max_length=180)
     phone: str = Field(default='',max_length=30)
     address: str = Field(default='',max_length=500)

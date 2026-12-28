@@ -18,6 +18,15 @@ ROLE_ACCESS = {
     'delivery': {'permissions':['delivery.mobile'],'workspace_pages':[]},
 }
 
+ROLE_ACCESS['admin']['permissions'].append('offers.manage')
+ROLE_ACCESS['admin']['workspace_pages'].extend(['offers','festivals'])
+ROLE_ACCESS['admin']['permissions'].append('vehicles.manage')
+ROLE_ACCESS['admin']['workspace_pages'].insert(1,'vehicles')
+for salary_role in ('admin','manager'):
+    ROLE_ACCESS[salary_role]['permissions'].extend(['salary.view','salary.approve'])
+    ROLE_ACCESS[salary_role]['workspace_pages'].append('salaries')
+ROLE_ACCESS['admin']['permissions'].append('salary.configure')
+
 def login_roles():
     """Roles allowed to sign in, from LOGIN_ROLES (comma-separated). Admin is always allowed so it cannot be locked out."""
     configured=os.getenv('LOGIN_ROLES','admin,customer')

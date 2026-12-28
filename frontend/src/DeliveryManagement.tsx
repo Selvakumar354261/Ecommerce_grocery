@@ -9,6 +9,8 @@ import { api, date, money, post, quantity } from "./api";
 import { useApp } from "./context";
 import type { Order } from "./types";
 import OrderPaymentPanel from "./OrderPayment";
+import UndeliveredActions from "./UndeliveredActions";
+import { PageControls, useLocalPage } from "./pagination";
 
 type DeliveryRow = {
   id: number; number: string; branch_id: number; branch_name: string;
@@ -37,13 +39,15 @@ type Detail = Order & DeliveryRow & {
   available_drivers: { id: number; name: string; current_workload: number }[];
 };
 type Column<T> = { label: string; value: (row: T) => ReactNode };
-function DeliveryTable<T>({ rows, columns }: { rows: T[]; columns: Column<T>[] }) {
-  return <TableContainer component={Paper} variant="outlined"><Table size="small" sx={{ minWidth: 700 }}>
+function DeliveryTable<T>({ rows, columns, paginate=true }: { rows: T[]; columns: Column<T>[];paginate?:boolean }) {
+  const local=useLocalPage(rows);
+  const displayed=paginate?local.rows:rows;
+  return <><TableContainer component={Paper} variant="outlined"><Table size="small" sx={{ minWidth: 700 }}>
     <TableHead><TableRow>{columns.map(column => <TableCell key={column.label} sx={{ whiteSpace: "nowrap" }}>{column.label}</TableCell>)}</TableRow></TableHead>
-    <TableBody>{rows.map((row, index) => <TableRow key={index} hover>{columns.map(column => <TableCell key={column.label}>{column.value(row)}</TableCell>)}</TableRow>)}
+    <TableBody>{displayed.map((row, index) => <TableRow key={index} hover>{columns.map(column => <TableCell key={column.label}>{column.value(row)}</TableCell>)}</TableRow>)}
       {!rows.length && <TableRow><TableCell colSpan={columns.length} sx={{ py: 4, textAlign: "center" }}>No matching records.</TableCell></TableRow>}
     </TableBody>
-  </Table></TableContainer>;
+  </Table></TableContainer>{paginate&&<PageControls pager={local.pager}/>}</>;
 }
 const statusColors: Record<string, "success" | "error" | "warning" | "primary" | "default"> = {
   completed: "success", unsuccessful: "error", rejected: "error", expired: "warning",
@@ -63,19 +67,20 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize,setPageSize]=useState(25);
   const [selected, setSelected] = useState<number | null>(null);
   const [assignment, setAssignment] = useState("");
   const [saving, setSaving] = useState(false);
   const [assignmentError, setAssignmentError] = useState("");
   useEffect(() => { setDriver(""); setPage(1); setSelected(null); }, [branch]);
-  const params = new URLSearchParams({ status, page: String(page) });
+  const params = new URLSearchParams({ status, page: String(page),page_size:String(pageSize) });
   if (branch) params.set("branch_id", String(branch));
   if (driver) params.set("driver_id", driver);
   if (fromDate) params.set("from_date", fromDate);
   if (toDate) params.set("to_date", toDate);
   if (search) params.set("search", search);
   const report = useQuery({
-    queryKey: ["delivery-operations", branch, driver, status, fromDate, toDate, search, page],
+    queryKey: ["delivery-operations", branch, driver, status, fromDate, toDate, search, page,pageSize],
     queryFn: () => api<Report>(`/delivery/operations?${params}`), refetchInterval: 15000, placeholderData: keepPreviousData,
   });
   const detail = useQuery({
@@ -105,8 +110,7 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
   }
   return <>
     <div className="workspace-heading"><div>
-      <span className="eyebrow">CHINNU WORKSPACE</span>
-      <Typography variant="h4">Delivery operations & performance</Typography>
+      <Typography variant="h4" component="h1">Delivery operations & performance</Typography>
       <Typography color="text.secondary" sx={{ mt: 1 }}>Assign delivery tasks, review each person's workload, and follow every order through to its outcome.</Typography>
     </div><Button variant="outlined" onClick={() => void report.refetch()} disabled={report.isFetching}>Refresh</Button></div>
 
@@ -159,7 +163,7 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
           <Chip label={item.label} onClick={() => chooseStatus(item.value)} color={status === item.value ? "primary" : "default"} />
         </Badge>)}
       </Stack>
-      <DeliveryTable rows={data.orders} columns={[
+      <DeliveryTable rows={data.orders} paginate={false} columns={[
         { label: "Order / branch", value: job => <><strong>{job.number}</strong><Typography variant="body2">{job.branch_name}</Typography><Typography variant="caption" color="text.secondary">{date(job.created_at)}</Typography></> },
         { label: "Customer / address", value: job => <Box sx={{ minWidth: 200, maxWidth: 280 }}><strong>{job.customer_name}</strong><Typography variant="body2">{job.customer_phone}</Typography><Typography variant="body2" color="text.secondary">{job.address}</Typography></Box> },
         { label: "Delivery person", value: job => job.driver_name || "Not assigned" },
@@ -168,11 +172,7 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
         { label: "Last issue / reason", value: job => <Typography variant="body2" sx={{ minWidth: 150, maxWidth: 260 }} color={job.last_issue ? "error.main" : "text.secondary"}>{job.last_issue || "—"}</Typography> },
         { label: "Action", value: job => <Button onClick={() => setSelected(job.id)}>{job.can_assign ? job.driver_id ? "View / reassign" : "Assign task" : "View details"}</Button> },
       ]} />
-      <Stack direction="row" gap={2} alignItems="center" justifyContent="flex-end" sx={{ mt: 2 }}>
-        <Typography variant="body2">{data.total} jobs · Page {data.page} of {data.pages}</Typography>
-        <Button disabled={data.page <= 1 || report.isFetching} onClick={() => setPage(data.page - 1)}>Previous</Button>
-        <Button disabled={data.page >= data.pages || report.isFetching} onClick={() => setPage(data.page + 1)}>Next</Button>
-      </Stack>
+      <PageControls pager={{page:data.page,size:pageSize,total:data.total,loading:report.isFetching,setPage,setSize:size=>{setPageSize(size);setPage(1);}}}/>
     </>}
 
     <Dialog open={selected !== null} onClose={() => !saving && setSelected(null)} fullWidth maxWidth="md">
@@ -199,6 +199,7 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
             </Stack> : <Alert severity="warning">No active delivery people in this branch. Create or activate a delivery account in People & access.</Alert>}
             {assignmentError && <Alert severity="error" sx={{ mt: 2 }}>{assignmentError}</Alert>}
           </Paper> : <Alert severity="info">{["in_transit", "unsuccessful"].includes(order.delivery_state) ? "This trip has started. Review the history and contact the delivery person about any issues." : "Tasks can be assigned or reassigned when the order is ready for dispatch."}</Alert>}
+          <UndeliveredActions key={`undelivered-${order.id}`} order={order} />
           <Divider />
           <Typography variant="h6">Order items & payment</Typography>
           <DeliveryTable rows={order.items} columns={[

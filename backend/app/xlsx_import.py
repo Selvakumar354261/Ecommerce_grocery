@@ -3,7 +3,7 @@ from re import match
 from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree as ET
 
-HEADERS=('product_name','category','description','tone','sku','option_label','unit','price','min_qty','step','max_qty')
+HEADERS=('product_name','category','description','tone','sku','option_label','unit','retail_price','wholesale_price','min_qty','step','max_qty','alternate_unit','conversion_factor','conversion_denominator','aliases','hsn_code','taxability','tax_effective_from','batch_enabled','perishable','retail_price_slabs','wholesale_price_slabs')
 NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 REL_NS='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 PKG_REL_NS='http://schemas.openxmlformats.org/package/2006/relationships'
@@ -20,7 +20,7 @@ def _column(reference):
     for letter in letters:value=value*26+ord(letter)-64
     return value-1
 
-def product_rows(payload):
+def product_rows(payload, headers=HEADERS, sheet_name='Products', max_rows=1000):
     if len(payload)>5_000_000:raise ValueError('The Excel file must be 5 MB or smaller.')
     try:
         with ZipFile(BytesIO(payload)) as archive:
@@ -30,8 +30,8 @@ def product_rows(payload):
                 root=_xml(archive,'xl/sharedStrings.xml')
                 strings=[''.join(node.text or '' for node in item.iter(f'{{{NS}}}t')) for item in root.findall(f'{{{NS}}}si')]
             workbook=_xml(archive,'xl/workbook.xml')
-            sheet=next((x for x in workbook.findall(f'.//{{{NS}}}sheet') if x.attrib.get('name')=='Products'),None)
-            if sheet is None:raise ValueError('The workbook must contain a sheet named Products.')
+            sheet=next((x for x in workbook.findall(f'.//{{{NS}}}sheet') if x.attrib.get('name')==sheet_name),None)
+            if sheet is None:raise ValueError(f'The workbook must contain a sheet named {sheet_name}.')
             relation_id=sheet.attrib.get(f'{{{REL_NS}}}id')
             relations=_xml(archive,'xl/_rels/workbook.xml.rels')
             relation=next((x for x in relations.findall(f'{{{PKG_REL_NS}}}Relationship') if x.attrib.get('Id')==relation_id),None)
@@ -41,10 +41,11 @@ def product_rows(payload):
             root=_xml(archive,sheet_path)
             rows=[]
             for row in root.findall(f'.//{{{NS}}}row'):
-                values=['']*len(HEADERS)
+                values=['']*len(headers)
                 for cell in row.findall(f'{{{NS}}}c'):
                     index=_column(cell.attrib.get('r',''))
-                    if index<0 or index>=len(HEADERS):continue
+                    if cell.find(f'{{{NS}}}f') is not None:raise ValueError('Formulas are not supported. Paste values before importing.')
+                    if index<0 or index>=len(headers):continue
                     kind=cell.attrib.get('t')
                     if kind=='inlineStr':value=''.join(x.text or '' for x in cell.iter(f'{{{NS}}}t'))
                     else:
@@ -53,8 +54,8 @@ def product_rows(payload):
                     values[index]=value.strip() if isinstance(value,str) else value
                 if any(value!='' for value in values):rows.append(values)
     except BadZipFile:raise ValueError('Upload a valid .xlsx Excel workbook.')
-    if not rows or tuple(str(x).strip() for x in rows[0])!=HEADERS:raise ValueError('The Products sheet headers do not match the standard template.')
+    if not rows or tuple(str(x).strip() for x in rows[0])!=headers:raise ValueError(f'The {sheet_name} sheet headers do not match the standard template.')
     data=rows[1:]
-    if not data:raise ValueError('Add at least one product row before importing.')
-    if len(data)>1000:raise ValueError('A single import supports up to 1,000 selling-option rows.')
-    return [dict(zip(HEADERS,row)) for row in data]
+    if not data:raise ValueError('Add at least one row before importing.')
+    if len(data)>max_rows:raise ValueError(f'A single import supports up to {max_rows:,} rows.')
+    return [dict(zip(headers,row)) for row in data]

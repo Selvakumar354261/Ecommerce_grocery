@@ -7,7 +7,6 @@ x-api: &api
     LOGIN_ROLES: ${LOGIN_ROLES:-admin,customer}
     COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
-    RESERVATION_MINUTES: ${RESERVATION_MINUTES:-30}
     OTP_DELIVERY_MODE: ${OTP_DELIVERY_MODE:-development}
     OTP_WEBHOOK_URL: ${OTP_WEBHOOK_URL:-}
     OTP_WEBHOOK_TOKEN: ${OTP_WEBHOOK_TOKEN:-}
@@ -27,6 +26,15 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
+  adminer:
+    image: adminer:6.3.1-standalone
+    profiles: [tools]
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports: ['127.0.0.1:8081:8080']
+    depends_on:
+      db: {condition: service_healthy}
+    restart: 'no'
   migrate:
     <<: *api
     command: [sh, -c, "alembic upgrade head && python -m app.seed"]

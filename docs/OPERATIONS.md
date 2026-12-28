@@ -13,7 +13,6 @@ Use `.env.example` as the local template. Compose substitutes database credentia
 | DEMO_PASSWORD | Initial password used only when demo users are first created |
 | COOKIE_SECURE | false on localhost HTTP; true for HTTPS deployment |
 | ALLOWED_ORIGINS | Comma-separated exact browser origins for unsafe requests |
-| RESERVATION_MINUTES | Expiry window for unconfirmed online orders |
 
 ## Startup and migrations
 
@@ -84,6 +83,8 @@ The sample stack is a single-host deployment. High availability, automatic certi
 - No branches match: check location, requested quantity, variant, branch accepting state, and delivery radius. Demo data is in Erode; use the demo location to exercise it.
 - A reservation remains after confirmation: confirmed orders no longer auto-expire. Staff must fulfil or explicitly cancel unpaid orders.
 - Stock count cannot approve: another manager must approve; reject and recount after on-hand stock movement.
+- Festival not showing in the shop: under **Festive animations** it must be switched on, saved, and today (India time) must be inside its dates. Two festivals cannot share a day.
+- Shift closure is pending: the branch manager or an admin approves it under **Cashier shifts**.
 - POS cannot complete: open the cashier's shift at the same branch and ensure available stock and quantity increments are valid.
 - Payment gateway: there is none in this release; record only actual cash received, not an assumed online success.
 

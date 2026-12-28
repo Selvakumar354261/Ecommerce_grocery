@@ -5,6 +5,7 @@ import 'checkout.dart';
 import 'customer_pages.dart';
 export 'product_card.dart';
 import 'product_card.dart';
+import 'cart_controller.dart';
 
 const green = Color(0xff175c3c);
 void main() => runApp(const CustomerApp());
@@ -74,15 +75,17 @@ class CustomerApp extends StatelessWidget {
 }
 
 class Store extends StatefulWidget {
-  const Store({super.key, this.api});
+  const Store({super.key, this.api, this.cartController});
   final Api? api;
+  final CustomerCartController? cartController;
   @override
   State<Store> createState() => _StoreState();
 }
 
-class _StoreState extends State<Store> {
+class _StoreState extends State<Store> with WidgetsBindingObserver {
   late final Api api;
-  final Map<int, num> cart = {};
+  late final CustomerCartController basket;
+  Map<int, num> get cart => basket.items;
   List products = [];
   Map<String, dynamic>? user;
   String search = '', category = 'All', error = '';
@@ -92,7 +95,31 @@ class _StoreState extends State<Store> {
   void initState() {
     super.initState();
     api = widget.api ?? Api();
+    WidgetsBinding.instance.addObserver(this);
+    basket = (widget.cartController ?? CustomerCartController(api))
+      ..addListener(cartChanged);
     load();
+  }
+
+  void cartChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    basket.removeListener(cartChanged);
+    basket.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !loading) {
+      basket
+          .restore(user?['role'] == 'customer' ? user!['id'] : null)
+          .catchError((Object _) {});
+    }
   }
 
   Future<void> load() async {
@@ -100,6 +127,9 @@ class _StoreState extends State<Store> {
       await api.restore();
       final data = await api.call('/catalogue');
       final session = await api.call('/auth/session');
+      await basket.restore(
+        session['user']?['role'] == 'customer' ? session['user']['id'] : null,
+      );
       if (mounted) {
         setState(() {
           products = data;
@@ -121,6 +151,7 @@ class _StoreState extends State<Store> {
     );
     if (result == true) {
       final session = await api.call('/auth/session');
+      await basket.restore(session['user']['id']);
       if (mounted) setState(() => user = session['user']);
       return true;
     }
@@ -137,7 +168,9 @@ class _StoreState extends State<Store> {
           products: products,
           signedIn: () => user != null,
           signIn: signIn,
-          onPlaced: () => setState(() => cart.clear()),
+          onPlaced: basket.placed,
+          onQuantity: basket.quantity,
+          onRemove: basket.remove,
         ),
       ),
     );
@@ -239,6 +272,12 @@ class _StoreState extends State<Store> {
               setState(() {
                 user = null;
                 tab = 0;
+              });
+              basket.restore(null).catchError((Object e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(e.toString())));
+                }
               });
             },
           )
@@ -386,6 +425,22 @@ class _StoreState extends State<Store> {
                 ),
                 const SizedBox(height: 12),
                 if (loading) const LinearProgressIndicator(),
+                if (basket.busy) const LinearProgressIndicator(),
+                if (basket.error.isNotEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Text(basket.error),
+                          TextButton(
+                            onPressed: load,
+                            child: const Text('Reload saved basket'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (error.isNotEmpty)
                   Card(
                     child: Padding(
@@ -419,23 +474,33 @@ class _StoreState extends State<Store> {
                 key: ValueKey(filtered[index]['id']),
                 product: filtered[index],
                 onAdd: (v, q) {
-                  setState(() => cart[v['id']] = (cart[v['id']] ?? 0) + q);
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Added to basket'),
-                      action: SnackBarAction(
-                        label: 'View',
-                        onPressed: checkout,
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
+                  addToBasket(v, q);
                 },
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> addToBasket(Map v, num q) async {
+    try {
+      await basket.add(v['id'], q);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Added to basket'),
+        action: SnackBarAction(label: 'View', onPressed: checkout),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

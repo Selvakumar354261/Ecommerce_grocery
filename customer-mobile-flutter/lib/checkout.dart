@@ -13,13 +13,17 @@ class CustomerCheckout extends StatefulWidget {
     required this.signedIn,
     required this.signIn,
     required this.onPlaced,
+    required this.onQuantity,
+    required this.onRemove,
   });
   final Api api;
   final Map<int, num> cart;
   final List products;
   final bool Function() signedIn;
   final Future<bool> Function() signIn;
-  final VoidCallback onPlaced;
+  final Future<void> Function() onPlaced;
+  final Future<void> Function(int, num) onQuantity;
+  final Future<void> Function(int) onRemove;
   @override
   State<CustomerCheckout> createState() => _CustomerCheckoutState();
 }
@@ -29,18 +33,34 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
       phone = TextEditingController(),
       lat = TextEditingController(),
       lon = TextEditingController(),
+      voucher = TextEditingController(),
       label = TextEditingController();
   List branches = [], saved = [];
   int? selected;
   String method = 'delivery', error = '';
   bool busy = false;
   int stage = 0;
+  bool deviceLocation = false;
   String? orderKey;
+  final Map<int, String> quantityDrafts = {};
+  Future<void> saveQuantities() async {
+    for (final entry in quantityDrafts.entries) {
+      final value = num.tryParse(entry.value);
+      if (value == null || !value.isFinite || value <= 0) {
+        throw const ApiError('Enter a valid positive quantity.');
+      }
+      await widget.onQuantity(entry.key, value);
+    }
+    quantityDrafts.clear();
+    invalidate();
+    if (mounted) setState(() => stage = 1);
+  }
+
   @override
   void initState() {
     super.initState();
     defaults();
-    for (final c in [lat, lon]) {
+    for (final c in [lat, lon, voucher]) {
       c.addListener(invalidate);
     }
     for (final c in [address, phone]) {
@@ -50,7 +70,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
 
   @override
   void dispose() {
-    for (final c in [address, phone, lat, lon, label]) {
+    for (final c in [address, phone, lat, lon, label, voucher]) {
       c.dispose();
     }
     super.dispose();
@@ -90,6 +110,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
     'method': method,
     'latitude': lat.text,
     'longitude': lon.text,
+    'voucher_code': voucher.text.trim(),
   };
   Future<void> act(Future<void> Function() fn) async {
     if (busy) return;
@@ -117,7 +138,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
     if (p == LocationPermission.denied ||
         p == LocationPermission.deniedForever) {
       throw const ApiError(
-        'Location permission is needed. You can also enter coordinates.',
+        'Allow location access, then tap Use my location to continue.',
       );
     }
     final position = await Geolocator.getCurrentPosition().timeout(
@@ -125,9 +146,15 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
     );
     lat.text = position.latitude.toStringAsFixed(7);
     lon.text = position.longitude.toStringAsFixed(7);
+    if (mounted) setState(() => deviceLocation = true);
   }
 
   Future<void> find() async {
+    if (method == 'delivery' && !deviceLocation) {
+      throw const ApiError(
+        'Tap Use my location and allow location access first.',
+      );
+    }
     final result = await widget.api.call(
       '/checkout/branches',
       method: 'POST',
@@ -151,6 +178,9 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
     if (selected == null) throw const ApiError('Select an available branch.');
     orderKey ??= 'customer-${DateTime.now().microsecondsSinceEpoch}';
     final quote = branches.firstWhere((b) => b['id'] == selected);
+    if ('${quote['offer_message'] ?? ''}'.isNotEmpty) {
+      throw ApiError('${quote['offer_message']}');
+    }
     await widget.api.call(
       '/orders',
       method: 'POST',
@@ -161,9 +191,14 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
         'address': address.text,
         'phone': phone.text,
         'expected_subtotal': quote['subtotal'],
+        'expected_discount': quote['discount'] ?? '0',
       },
     );
-    widget.onPlaced();
+    try {
+      await widget.onPlaced();
+    } catch (_) {
+      /* Order succeeded; cart refresh can retry on return. */
+    }
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -241,6 +276,8 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
+                      key: ValueKey('quantity-${entry.key}'),
+                      enabled: !busy,
                       initialValue: entry.value.toString(),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -249,20 +286,18 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
                         labelText: 'Quantity (${variant(entry.key)['unit']})',
                       ),
                       onChanged: (value) {
-                        final q = num.tryParse(value);
-                        if (q != null) {
-                          widget.cart[entry.key] = q;
-                          invalidate();
-                        }
+                        quantityDrafts[entry.key] = value;
+                        invalidate();
                       },
                     ),
                     TextButton(
                       onPressed: busy
                           ? null
-                          : () {
-                              setState(() => widget.cart.remove(entry.key));
+                          : () => act(() async {
+                              await widget.onRemove(entry.key);
+                              quantityDrafts.remove(entry.key);
                               invalidate();
-                            },
+                            }),
                       child: const Text('Remove'),
                     ),
                   ],
@@ -273,7 +308,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
           FilledButton(
             onPressed: widget.cart.isEmpty || busy
                 ? null
-                : () => setState(() => stage = 1),
+                : () => act(saveQuantities),
             child: const Text('Continue to delivery'),
           ),
         ],
@@ -318,12 +353,15 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
                       phone.text = s['phone'] ?? '';
                       lat.text = s['latitude'].toString();
                       lon.text = s['longitude'].toString();
+                      deviceLocation =
+                          double.tryParse(lat.text) != null &&
+                          double.tryParse(lon.text) != null;
                     },
             ),
             const SizedBox(height: 16),
           ],
           if (method == 'delivery') ...[
-            _field('Complete delivery address', address, lines: 3),
+            _field('Address / landmark (optional)', address, lines: 3),
             const SizedBox(height: 16),
           ],
           _field('Contact mobile number', phone),
@@ -334,12 +372,46 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
             label: const Text('Use my location'),
           ),
           const SizedBox(height: 16),
-          _field('Latitude', lat),
-          const SizedBox(height: 16),
-          _field('Longitude', lon),
-          const SizedBox(height: 12),
+          if (deviceLocation)
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xffe7f3e5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xffafcfa6)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.check_circle, color: Color(0xff175c3c)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Location captured successfully',
+                            style: TextStyle(
+                              color: Color(0xff175c3c),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Your location is ready for checkout. Tap Use my location again to update it.',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const Text(
-            'Delivery distance is a straight-line estimate. The branch confirms availability and delivery.',
+            'Select saved delivery details or use your current location. A location is required; address is optional. Distance is a straight-line estimate.',
           ),
           if (widget.signedIn() && method == 'delivery') ...[
             const SizedBox(height: 16),
@@ -365,6 +437,9 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
             ),
           ],
           const SizedBox(height: 16),
+          _field('Voucher code (optional)', voucher),
+          const Text('Leave blank for the best eligible automatic offer.'),
+          const SizedBox(height: 12),
           FilledButton(
             onPressed: busy || widget.cart.isEmpty ? null : () => act(find),
             child: const Text('Find available branches'),
@@ -420,6 +495,20 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if ((num.tryParse(
+                            '${branches.firstWhere((b) => b['id'] == selected)['discount'] ?? 0}',
+                          ) ??
+                          0) >
+                      0)
+                    Text(
+                      '${branches.firstWhere((b) => b['id'] == selected)['offer_name'] ?? 'Offer discount'}: -₹${branches.firstWhere((b) => b['id'] == selected)['discount']}',
+                    ),
+                  if ('${branches.firstWhere((b) => b['id'] == selected)['offer_message'] ?? ''}'
+                      .isNotEmpty)
+                    Text(
+                      '${branches.firstWhere((b) => b['id'] == selected)['offer_message']}',
+                      style: const TextStyle(color: Colors.red),
+                    ),
                   Text(
                     'Order total: ₹${branches.firstWhere((b) => b['id'] == selected)['total']}',
                     style: const TextStyle(

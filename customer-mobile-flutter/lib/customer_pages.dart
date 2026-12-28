@@ -256,6 +256,10 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                         child: Text('${item['name']} × ${item['quantity']}'),
                       ),
                     const SizedBox(height: 12),
+                    if ((num.tryParse('${o['discount'] ?? 0}') ?? 0) > 0)
+                      Text(
+                        '${o['offer_name'] ?? 'Offer discount'}: -₹${o['discount']}',
+                      ),
                     Text(
                       'Total including delivery: ₹${o['total']}',
                       style: const TextStyle(fontWeight: FontWeight.w800),

@@ -1,0 +1,49 @@
+.salary-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.salary-bar .month { display: flex; align-items: center; gap: 4px; }
+.salary-bar .MuiTextField-root { min-width: 190px; }
+.salary-bar .spacer { flex: 1; }
+.workspace .salary-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.salary-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 12px; }
+.salary-head h2 { margin: 0; font-size: 20px; }
+.salary-head p { margin: 3px 0 0; font-size: 14px; color: var(--ink-soft); }
+.salary-list { display: grid; gap: 12px; }
+.workspace .salary-card { padding: 18px 20px; border-radius: 14px; }
+.salary-row { display: grid; grid-template-columns: minmax(170px, 1.5fr) repeat(3, minmax(100px, 1fr)) 260px; gap: 16px; align-items: center; }
+.salary-row h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.salary-row small { display: block; font-size: 13px; color: var(--ink-soft); }
+.salary-row strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.salary-row .earned strong { font-size: 22px; color: var(--green); }
+.salary-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.salary-days { margin-top: 16px; overflow-x: auto; border-top: 1px solid var(--line); }
+.workspace .salary-days .MuiTable-root { min-width: 720px; }
+.salary-days td small { display: block; color: var(--ink-soft); font-size: 13px; max-width: 340px; }
+.workspace .salary-days .MuiTableCell-root { padding: 9px 10px !important; }
+.day-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.day-state svg { font-size: 18px; }
+.day-state.confirmed, .day-state.ready { color: var(--green); }
+.day-state.blocked { color: #8a5200; }
+.confirm-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.confirm-list li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.confirm-list b { font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .salary-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .salary-row > :first-child, .salary-actions { grid-column: 1 / -1; }
+  .salary-actions { justify-content: flex-start; }
+}
+@media (max-width: 600px) {
+  .salary-row { gap: 12px; }
+  .salary-row strong, .salary-row .earned strong { font-size: 16px; }
+  .salary-bar .month { flex: 1 1 100%; display: flex; }
+  .salary-bar .month .MuiTextField-root { flex: 1; min-width: 0; }
+  .workspace .salary-rates .MuiTable-root { min-width: 0; }
+  .salary-rates .hide { display: none; }
+  .workspace .salary-rates .MuiTableCell-root { padding: 10px !important; }
+  /* Days become short stacked cards instead of a sideways table. */
+  .workspace .salary-days .MuiTable-root { min-width: 0; display: block; }
+  .salary-days thead { display: none; }
+  .salary-days tbody { display: block; }
+  .salary-days tr { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .workspace .salary-days .MuiTableCell-root { border: 0; padding: 2px 0 !important; text-align: left; }
+  .workspace .salary-days td.wide { grid-column: 1 / -1; }
+  .workspace .salary-days td.hide { display: none; }
+}

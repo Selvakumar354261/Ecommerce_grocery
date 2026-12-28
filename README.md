@@ -68,6 +68,14 @@ Keep customer and staff sessions in separate browser profiles or private windows
 
 `backend/app` contains models, schemas, authentication, business services, routes, seed, worker, and administrator bootstrap. `backend/migrations` contains the frozen initial SQL and Alembic revision. `frontend/src` contains the customer and staff UI. `infra` holds reverse-proxy routing. `docs` describes architecture, operations, API examples, and actual validation.
 
+## Offers and voucher codes
+
+Administrators can create automatic offers and voucher-code discounts from
+**Workspace > Offers & vouchers**. Configure fixed/percentage discounts, eligible
+products/branches, dates, minimum spend, caps and usage limits. Eligibility and
+redemption are backend-enforced at online checkout. POS is unchanged. See
+`docs/OFFERS.md` for limits, cancellation usage policy and mobile rebuild notes.
+
 ## Delivery mobile app
 
 The `delivery-mobile-flutter` project supports Android and iOS from one Flutter codebase. Create a staff account with the **Delivery** role, move a delivery order to **Ready**, and assign that delivery person from **Online orders**. The app supports assigned jobs, calling the customer, Google Maps directions, trip start, cash collection, customer OTP completion, GPS reporting to authorised staff, and unsuccessful-delivery reasons.
@@ -107,6 +115,24 @@ docker compose config --quiet
 ```
 
 The backend tests create/use only `grocery_test`; they refuse another database name and reset only that database. Tests cover isolation, retry handling, oversell races, reservations, fulfilment, transfers, purchasing, and returns. `npm run build` with strict TypeScript checking is part of the frontend Docker build. Consult `docs/VALIDATION.md` for which checks were actually executed when this ZIP was produced.
+
+## Local database GUI
+
+Start the optional Adminer browser without rebuilding the application:
+
+```powershell
+docker compose --profile tools up -d adminer
+```
+
+Open **http://localhost:8081**. Choose **PostgreSQL**, server **db**, and use the `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` values from your local `.env` (the default user/database are `grocery`). These are database credentials, not the application's admin login. Select a table and click **Select data** to browse rows or **Structure** to inspect columns and keys.
+
+This tool binds only to `127.0.0.1` and is excluded from normal startup by the `tools` profile. No database port is published. It uses the permissions of the database account you log in with: the application account is **not read-only**, and the tool can edit/delete data. Use it only locally, avoid sharing authentication/customer data, and do not perform edits unless intended. The earlier psql read-only setting does not apply to this separate login.
+
+Stop the GUI when finished:
+
+```powershell
+docker compose stop adminer
+```
 
 ## Stop without losing data
 

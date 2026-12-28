@@ -26,7 +26,10 @@ def post(client,path,data,key=None):
     return client.post('/api/v1'+path,json=data,headers={'Idempotency-Key':key or str(uuid4())})
 
 def product_workbook(rows):
-    headers=['product_name','category','description','tone','sku','option_label','unit','price','min_qty','step','max_qty']
+    from app.xlsx_import import HEADERS
+    headers=list(HEADERS)
+    # Existing test cases keep concise rows; supply both prices in the current contract.
+    rows=[r[:8]+[r[7]]+r[8:]+['']*11 for r in rows]
     def excel_row(number,values):
         cells=[]
         for index,value in enumerate(values):
@@ -53,7 +56,7 @@ def test_catalogue_and_central_prices():
     assert client.get('/api/v1/catalogue').json()[0]['variants'][0]['price']=='99.00'
 
 def test_admin_bulk_product_excel_import_is_validated_and_atomic():
-    admin=login();cashier=login('cashier@grove.local')
+    admin=login();cashier=login('cashier@gmail.com')
     template=admin.get('/api/v1/admin/products/import-template')
     assert template.status_code==200 and template.content[:2]==b'PK'
     assert cashier.get('/api/v1/admin/products/import-template').status_code==403
@@ -74,24 +77,25 @@ def test_admin_bulk_product_excel_import_is_validated_and_atomic():
     with SessionLocal() as db:assert db.scalar(select(func.count()).select_from(Product).where(Product.name=='Should Roll Back'))==0
 
 def test_branch_isolation_and_csrf():
-    cashier=login('cashier@grove.local')
+    cashier=login('cashier@gmail.com')
     assert cashier.get('/api/v1/inventory?branch_id=2').status_code==403
     assert cashier.get('/api/v1/admin/users').status_code==403
     assert cashier.post('/api/v1/sales',json={'branch_id':1,'items':[{'variant_id':1,'quantity':1}]},headers={'X-CSRF-Token':'wrong','Idempotency-Key':str(uuid4())}).status_code==403
     assert cashier.post('/api/v1/auth/register',json={'name':'New','email':'n@test.com','password':'longpassword'},headers={'Origin':'https://untrusted.example'}).status_code==403
 
 def test_pos_barcode_scan_is_backend_validated_and_branch_scoped():
-    cashier=login('cashier@grove.local')
-    scanned=cashier.get('/api/v1/pos/scan?branch_id=1&code=RICE-1KG')
+    cashier=login('cashier@gmail.com')
+    customer=cashier.post('/api/v1/pos/customers/prepare',json={'branch_id':1,'customer_mobile':'9876543210','customer_name':'Buyer'}).json()['customer_id']
+    scanned=cashier.get(f'/api/v1/pos/scan?branch_id=1&customer_id={customer}&code=RICE-1KG')
     assert scanned.status_code==200,scanned.text
     assert scanned.json()['variant_id']==1 and scanned.json()['sku']=='RICE-1KG' and float(scanned.json()['available'])>0
     assert scanned.json()['requires_quantity'] is False
-    loose=cashier.get('/api/v1/pos/scan?branch_id=1&code=RICE-LOOSE')
+    loose=cashier.get(f'/api/v1/pos/scan?branch_id=1&customer_id={customer}&code=RICE-LOOSE')
     assert loose.status_code==200 and loose.json()['unit']=='kg' and loose.json()['requires_quantity'] is True
-    assert cashier.get('/api/v1/pos/scan?branch_id=1&code=UNKNOWN-CODE').status_code==404
-    assert cashier.get('/api/v1/pos/scan?branch_id=2&code=RICE-1KG').status_code==403
-    inventory=login('inventory@grove.local')
-    assert inventory.get('/api/v1/pos/scan?branch_id=1&code=RICE-1KG').status_code==403
+    assert cashier.get(f'/api/v1/pos/scan?branch_id=1&customer_id={customer}&code=UNKNOWN-CODE').status_code==404
+    assert cashier.get(f'/api/v1/pos/scan?branch_id=2&customer_id={customer}&code=RICE-1KG').status_code==403
+    inventory=login('inventory@gmail.com')
+    assert inventory.get(f'/api/v1/pos/scan?branch_id=1&customer_id={customer}&code=RICE-1KG').status_code==403
     labels=inventory.get('/api/v1/inventory/barcode-sheet')
     assert labels.status_code==200 and 'CHINNU barcode labels' in labels.text and 'RICE-1KG' in labels.text and '<svg' in labels.text
     assert cashier.get('/api/v1/inventory/barcode-sheet').status_code==403
@@ -118,23 +122,23 @@ def test_customer_mobile_otp_login_with_optional_email():
 
 def test_backend_issues_role_access_capabilities():
     expected={
-        'admin@grove.local':{'dashboard','inventory','users','customers','settings','audit'},
-        'manager@grove.local':{'dashboard','pos','inventory','counts','sales'},
-        'cashier@grove.local':{'pos','shifts','inventory','sales'},
-        'inventory@grove.local':{'inventory','counts','transfers','purchases'},
-        'customer@grove.local':set(),
+        'admin@gmail.com':{'dashboard','inventory','users','customers','settings','audit'},
+        'manager@gmail.com':{'dashboard','pos','inventory','counts','sales'},
+        'cashier@gmail.com':{'pos','shifts','inventory','sales'},
+        'inventory@gmail.com':{'inventory','counts','transfers','purchases'},
+        'customer@gmail.com':set(),
     }
     for email,pages in expected.items():
         session=login(email)
         user=session.get('/api/v1/auth/me').json()['user']
         assert pages.issubset(set(user['workspace_pages']))
-        assert ('workspace' in user['permissions']) == (email!='customer@grove.local')
-        if email=='admin@grove.local':
+        assert ('workspace' in user['permissions']) == (email!='customer@gmail.com')
+        if email=='admin@gmail.com':
             assert 'pos' not in user['workspace_pages']
             people=session.get('/api/v1/admin/users')
             assert people.status_code==200 and all(person['role']!='customer' for person in people.json())
 
-    cashier=login('cashier@grove.local')
+    cashier=login('cashier@gmail.com')
     assert cashier.get('/api/v1/dashboard').status_code==403
     assert cashier.get('/api/v1/orders').status_code==403
 
@@ -152,12 +156,15 @@ def test_people_directory_branch_filter():
 
 def test_pos_scanning_requires_cashiers_own_open_shift():
     cashier=login('cashier@gmail.com')
-    assert cashier.get('/api/v1/pos/scan',params={'branch_id':1,'code':'RICE-1KG'}).status_code==200
+    prepared=cashier.post('/api/v1/pos/customers/prepare',json={'branch_id':1,'customer_mobile':'9876543210','customer_name':'BUYER'})
+    assert prepared.status_code==200,prepared.text
+    params={'branch_id':1,'code':'RICE-1KG','customer_id':prepared.json()['customer_id']}
+    assert cashier.get('/api/v1/pos/scan',params=params).status_code==200
     from app.models import Shift
     with SessionLocal.begin() as db:
         for shift in db.scalars(select(Shift).where(Shift.closed_at==None)).all():
             shift.closed_at=now()
-    response=cashier.get('/api/v1/pos/scan',params={'branch_id':1,'code':'RICE-1KG'})
+    response=cashier.get('/api/v1/pos/scan',params=params)
     assert response.status_code==409
     assert 'Open your cashier shift' in response.json()['detail']
 
@@ -202,18 +209,18 @@ def test_admin_can_edit_product_details():
 
 def test_admin_can_update_staff_credentials_and_password():
     admin=login()
-    previous_session=login('cashier@grove.local')
+    previous_session=login('cashier@gmail.com')
     staff=next(x for x in admin.get('/api/v1/admin/users').json() if x['role']=='cashier')
     updated=admin.put(f"/api/v1/admin/users/{staff['id']}",json={'name':'Updated Cashier','email':'updated.cashier@chinnu.local','password':'NewSecurePass!2026','role':'cashier','branch_id':2})
     assert updated.status_code==200,updated.text
     assert updated.json()['name']=='Updated Cashier' and updated.json()['email']=='updated.cashier@chinnu.local' and updated.json()['branch_id']==2
     assert previous_session.get('/api/v1/auth/me').status_code==401
-    old_credentials=TestClient(app).post('/api/v1/auth/login',json={'email':'cashier@grove.local','password':'DemoGrocery!2026'})
+    old_credentials=TestClient(app).post('/api/v1/auth/login',json={'email':'cashier@gmail.com','password':'DemoGrocery!2026'})
     assert old_credentials.status_code==401
     new_session=TestClient(app)
     signed_in=new_session.post('/api/v1/auth/login',json={'email':'updated.cashier@chinnu.local','password':'NewSecurePass!2026'})
     assert signed_in.status_code==200 and signed_in.json()['user']['branch_id']==2
-    duplicate=admin.put(f"/api/v1/admin/users/{staff['id']}",json={'name':'Updated Cashier','email':'manager@grove.local','password':None,'role':'cashier','branch_id':2})
+    duplicate=admin.put(f"/api/v1/admin/users/{staff['id']}",json={'name':'Updated Cashier','email':'manager@gmail.com','password':None,'role':'cashier','branch_id':2})
     assert duplicate.status_code==409
 
 def test_admin_can_change_own_password_and_keep_current_session():
@@ -225,9 +232,9 @@ def test_admin_can_change_own_password_and_keep_current_session():
     changed=admin.put('/api/v1/admin/password',json={'current_password':'DemoGrocery!2026','new_password':'NewAdminPass!2026'})
     assert changed.status_code==200,changed.text
     assert admin.get('/api/v1/auth/me').status_code==200
-    assert TestClient(app).post('/api/v1/auth/login',json={'email':'admin@grove.local','password':'DemoGrocery!2026'}).status_code==401
-    assert TestClient(app).post('/api/v1/auth/login',json={'email':'admin@grove.local','password':'NewAdminPass!2026'}).status_code==200
-    manager=login('manager@grove.local')
+    assert TestClient(app).post('/api/v1/auth/login',json={'email':'admin@gmail.com','password':'DemoGrocery!2026'}).status_code==401
+    assert TestClient(app).post('/api/v1/auth/login',json={'email':'admin@gmail.com','password':'NewAdminPass!2026'}).status_code==200
+    manager=login('manager@gmail.com')
     assert manager.put('/api/v1/admin/password',json={'current_password':'DemoGrocery!2026','new_password':'ManagerPass!2026'}).status_code==403
 
 def test_checkout_recommends_nearest_full_cart():
@@ -240,7 +247,7 @@ def test_checkout_recommends_nearest_full_cart():
     assert any(not b['eligible'] for b in opts)
 
 def test_final_order_revalidates_branch_availability_on_backend():
-    customer=login('customer@grove.local')
+    customer=login('customer@gmail.com')
     body=order_body()
     discovery={k:v for k,v in body.items() if k not in ('branch_id','address','phone')}
     options=customer.post('/api/v1/checkout/branches',json=discovery).json()
@@ -254,7 +261,7 @@ def test_final_order_revalidates_branch_availability_on_backend():
         assert stock(db).reserved==0
 
 def test_outside_coverage_order_requires_manager_approval():
-    customer=login('customer@grove.local')
+    customer=login('customer@gmail.com')
     body=order_body('delivery')
     body['latitude']=0
     body['longitude']=0
@@ -268,9 +275,9 @@ def test_outside_coverage_order_requires_manager_approval():
     assert visible['approval_expires_at'] and visible['coverage_approval_required']
     assert visible['delivery_fee']=='0.00' and visible['total']==visible['subtotal']
     approval={'action':'approve_coverage','delivery_charge':'180.00','estimated_delivery_days':3}
-    cashier=login('cashier@grove.local')
+    cashier=login('cashier@gmail.com')
     assert post(cashier,f'/orders/{ident}/transition',approval).status_code==403
-    manager=login('manager@grove.local')
+    manager=login('manager@gmail.com')
     assert post(manager,f'/orders/{ident}/transition',{'action':'approve_coverage'}).status_code==422
     approved=post(manager,f'/orders/{ident}/transition',approval)
     assert approved.status_code==200 and approved.json()['status']=='placed'
@@ -280,7 +287,7 @@ def test_outside_coverage_order_requires_manager_approval():
         assert order.delivery_fee==Decimal('180.00') and order.total==order.subtotal+Decimal('180.00') and order.estimated_delivery_days==3
 
 def test_outside_coverage_rejection_requires_reason_and_expiry_uses_customer_message():
-    customer=login('customer@grove.local');manager=login('manager@grove.local')
+    customer=login('customer@gmail.com');manager=login('manager@gmail.com')
     body=order_body('delivery');body['latitude']=0;body['longitude']=0
     ident=post(customer,'/orders',body).json()['id']
     missing=post(manager,f'/orders/{ident}/transition',{'action':'reject_coverage'})
@@ -301,7 +308,7 @@ def test_outside_coverage_rejection_requires_reason_and_expiry_uses_customer_mes
     assert visible['events'][-1]['note']=='We were unable to confirm your order due to operational or technical reasons. Please contact the branch for assistance or place a new order.'
 
 def test_store_rejects_normal_order_with_customer_visible_reason():
-    customer=login('customer@grove.local');manager=login('manager@grove.local')
+    customer=login('customer@gmail.com');manager=login('manager@gmail.com')
     ident=post(customer,'/orders',order_body()).json()['id']
     assert post(manager,f'/orders/{ident}/transition',{'action':'reject'}).status_code==422
     assert post(manager,f'/orders/{ident}/transition',{'action':'cancel','note':'Store cancellation'}).status_code==422
@@ -313,7 +320,7 @@ def test_store_rejects_normal_order_with_customer_visible_reason():
     assert visible['events'][-1]['status']=='rejected' and visible['events'][-1]['note']==reason
 
 def test_legacy_staff_cancellation_is_displayed_as_rejected():
-    customer=login('customer@grove.local');manager=login('manager@grove.local')
+    customer=login('customer@gmail.com');manager=login('manager@gmail.com')
     ident=post(customer,'/orders',order_body()).json()['id']
     manager_id=manager.get('/api/v1/auth/me').json()['user']['id']
     with SessionLocal.begin() as db:
@@ -335,7 +342,7 @@ def test_idempotent_pos_and_stock_deduction():
     assert post(admin,'/sales',body,key).status_code==409
 
 def test_reserve_cancel_and_expiry_release_once():
-    customer=login('customer@grove.local')
+    customer=login('customer@gmail.com')
     r=post(customer,'/orders',order_body());assert r.status_code==201,r.text
     ident=r.json()['id']
     with SessionLocal() as db:assert stock(db).reserved==2
@@ -350,19 +357,19 @@ def test_reserve_cancel_and_expiry_release_once():
     with SessionLocal() as db:assert stock(db).reserved==0
 
 def test_admin_configures_reservation_duration_used_by_backend():
-    admin=login();manager=login('manager@grove.local')
+    admin=login();manager=login('manager@gmail.com')
     assert manager.get('/api/v1/admin/settings/reservations').status_code==403
     changed=admin.put('/api/v1/admin/settings/reservations',json={'reservation_hours':6})
     assert changed.status_code==200 and changed.json()['reservation_hours']==6
     assert admin.put('/api/v1/admin/settings/reservations',json={'reservation_hours':0}).status_code==422
-    customer=login('customer@grove.local')
+    customer=login('customer@gmail.com')
     created=post(customer,'/orders',order_body());assert created.status_code==201,created.text
     with SessionLocal() as db:
         remaining=(db.get(Order,created.json()['id']).expires_at-now()).total_seconds()/3600
         assert 5.99<=remaining<=6
 
 def test_pickup_completion_consumes_reservation_once():
-    customer=login('customer@grove.local');admin=login()
+    customer=login('customer@gmail.com');admin=login()
     ident=post(customer,'/orders',order_body()).json()['id']
     for action in ['confirm','prepare','ready']:
         r=post(admin,f'/orders/{ident}/transition',{'action':action});assert r.status_code==200,r.text
@@ -376,7 +383,7 @@ def test_pickup_completion_consumes_reservation_once():
     with SessionLocal() as db:assert stock(db).on_hand==38 and stock(db).reserved==0
 
 def test_delivery_mobile_assignment_cash_otp_and_role_isolation():
-    admin=login();manager=login('manager@grove.local');customer=login('customer@grove.local')
+    admin=login();manager=login('manager@gmail.com');customer=login('customer@gmail.com')
     created=admin.post('/api/v1/admin/users',json={'name':'Branch Driver','email':'driver@chinnu.local','password':'DriverPass!2026','role':'delivery','branch_id':1})
     assert created.status_code==200,created.text
     driver_id=created.json()['id']
@@ -428,7 +435,7 @@ def test_delivery_mobile_assignment_cash_otp_and_role_isolation():
 
 def test_oversell_concurrency_between_pos_and_order():
     with SessionLocal.begin() as db:stock(db).on_hand=1
-    admin=login();customer=login('customer@grove.local')
+    admin=login();customer=login('customer@gmail.com')
     body=order_body();body['items'][0]['quantity']='1'
     with ThreadPoolExecutor(max_workers=2) as pool:
         results=list(pool.map(lambda fn:fn(),[lambda:post(admin,'/sales',{'branch_id':1,'items':[{'variant_id':1,'quantity':'1'}]}),lambda:post(customer,'/orders',body)]))
@@ -444,7 +451,7 @@ def test_transfer_partial_receipt():
     assert post(admin,f'/transfers/{ident}/receive',{'quantity':'3'}).status_code==409
 
 def test_reserved_stock_cannot_be_damaged_or_sold():
-    customer=login('customer@grove.local');admin=login()
+    customer=login('customer@gmail.com');admin=login()
     with SessionLocal.begin() as db:stock(db).on_hand=2
     assert post(customer,'/orders',order_body()).status_code==201
     assert post(admin,'/inventory/change',{'branch_id':1,'variant_id':1,'quantity':1,'kind':'damage','reason':'Damaged during count'}).status_code==409
@@ -472,7 +479,7 @@ def test_purchases_do_not_change_stock_until_receipt():
     assert purchase['profit_per_unit']=='16.00'
 
 def test_quantity_rules_and_customer_order_privacy():
-    admin=login();customer=login('customer@grove.local')
+    admin=login();customer=login('customer@gmail.com')
     assert post(admin,'/sales',{'branch_id':1,'items':[{'variant_id':1,'quantity':'.5'}]}).status_code==422
     ident=post(customer,'/orders',order_body()).json()['id']
     other=TestClient(app);r=other.post('/api/v1/auth/register',json={'name':'Other Customer','email':'other@example.com','password':'OtherLongPassword'})
@@ -480,7 +487,7 @@ def test_quantity_rules_and_customer_order_privacy():
     assert other.get(f'/api/v1/orders/{ident}').status_code==404
 
 def test_shift_close_and_count_approval():
-    admin=login();cashier=login('cashier@grove.local');manager=login('manager@grove.local');inventory=login('inventory@grove.local')
+    admin=login();cashier=login('cashier@gmail.com');manager=login('manager@gmail.com');inventory=login('inventory@gmail.com')
     shifts=cashier.get('/api/v1/shifts?branch_id=1').json()
     assert len(shifts)==1
     assert shifts[0]['client_ip'] and shifts[0]['system_info']
@@ -503,8 +510,21 @@ def test_shift_close_and_count_approval():
     assert post(admin,f'/stock-counts/{ident}/approve',{}).status_code==200
     with SessionLocal() as db:assert stock(db).on_hand==38
 
+def test_admin_can_approve_a_cashier_shift():
+    admin=login();cashier=login('cashier@gmail.com');manager=login('manager@gmail.com')
+    ident=cashier.get('/api/v1/shifts?branch_id=1').json()[0]['id'];path=f'/shifts/{ident}/approve-close'
+    assert post(admin,path,{}).status_code==409
+    assert post(cashier,f'/shifts/{ident}/close',{'branch_id':1,'cash':'0','card':'0','upi':'0'}).status_code==200
+    assert post(cashier,path,{}).status_code==403
+    approved=post(admin,path,{})
+    assert approved.status_code==200 and approved.json()['closure_status']=='approved',approved.text
+    shift=next(s for s in admin.get('/api/v1/shifts').json() if s['id']==ident)
+    assert shift['closure_status']=='approved' and shift['approved_at']
+    assert shift['approved_by']==admin.get('/api/v1/auth/me').json()['user']['id']
+    assert post(manager,path,{}).status_code==409
+
 def test_pos_payment_methods_and_cash_change():
-    admin=login('cashier@grove.local');manager=login('manager@grove.local')
+    admin=login('cashier@gmail.com');manager=login('manager@gmail.com')
     cash=post(admin,'/sales',{'branch_id':1,'items':[{'variant_id':1,'quantity':'1'}],'payment_method':'cash','amount_tendered':'100'})
     assert cash.status_code==201,cash.text
     assert cash.json()['change_due']=='22.00'
@@ -554,10 +574,10 @@ def test_pos_customer_name_is_reused_by_mobile_number():
     assert customer['lifetime_value']=='156.00' and customer['preferred_payment']=='cash'
     detail=admin.get(f"/api/v1/admin/customers/{customer['id']}")
     assert detail.status_code==200 and len(detail.json()['sales'])==2
-    assert login('manager@grove.local').get('/api/v1/admin/customers').status_code==403
+    assert login('manager@gmail.com').get('/api/v1/admin/customers').status_code==403
 
 def test_customer_directory_links_online_and_store_history_by_mobile():
-    customer=login('customer@grove.local')
+    customer=login('customer@gmail.com')
     admin=login()
     online_only=admin.get('/api/v1/admin/customers?q=9876543210')
     assert online_only.status_code==200 and len(online_only.json())==1
