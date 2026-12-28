@@ -3,7 +3,9 @@ export function setCsrf(value:string){csrf=value;}
 export class ApiError extends Error {constructor(public status:number,message:string){super(message);}}
 export async function api<T>(path:string,options:RequestInit={}):Promise<T>{
   const response=await fetch('/api/v1'+path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...options.headers}});
-  const data=await response.json().catch(()=>({detail:'The server returned an unexpected response.'}));
+  const data=await response.json().catch(()=>undefined);
+  // A 200 with non-JSON (e.g. index.html from a misrouted /api proxy) must not reach callers as data.
+  if(data===undefined)throw new ApiError(response.status,'The server returned an unexpected response.');
   if(!response.ok)throw new ApiError(response.status,typeof data.detail==='string'?data.detail+(data.fields?' '+data.fields.join(' '):''):'Please check the submitted information.');
   return data as T;
 }
@@ -26,7 +28,8 @@ export async function post<T>(path:string,data:unknown={},requestKey?:string):Pr
 }
 export async function upload<T>(path:string,file:File):Promise<T>{
   const response=await fetch('/api/v1'+path,{method:'POST',body:file,credentials:'same-origin',headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',...(csrf?{'X-CSRF-Token':csrf}:{})}});
-  const data=await response.json().catch(()=>({detail:'The server returned an unexpected response.'}));
+  const data=await response.json().catch(()=>undefined);
+  if(data===undefined)throw new ApiError(response.status,'The server returned an unexpected response.');
   if(!response.ok)throw new ApiError(response.status,typeof data.detail==='string'?data.detail:'Please check the uploaded workbook.');
   return data as T;
 }
