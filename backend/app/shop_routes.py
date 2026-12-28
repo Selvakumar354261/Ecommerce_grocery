@@ -9,7 +9,7 @@ def catalogue(db:DBSession=DB):
     maximums=dict(db.execute(select(Stock.variant_id,func.max(Stock.on_hand-Stock.reserved-Stock.damaged)).join(Branch,Branch.id==Stock.branch_id).where(Branch.active==True,Branch.accepting_orders==True).group_by(Stock.variant_id)).all())
     options={}
     for variant in db.scalars(select(Variant).join(Product,Product.id==Variant.product_id).where(Product.active==True,Variant.active==True).order_by(Variant.id)).all():
-        options.setdefault(variant.product_id,[]).append({**row(variant,('wholesale_price','wholesale_price_slabs')),'available_somewhere':maximums.get(variant.id) or 0})
+        options.setdefault(variant.product_id,[]).append({**row(variant,('cost_price','wholesale_price','wholesale_price_slabs')),'available_somewhere':maximums.get(variant.id) or 0})
     return [{**row(product),'code':product_code(product),'variants':options.get(product.id,[])} for product in products]
 
 @router.get(prefix+'/units')

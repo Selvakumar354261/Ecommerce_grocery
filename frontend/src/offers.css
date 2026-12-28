@@ -1,0 +1,113 @@
+.offer-art { display: block; width: 96px; height: 72px; overflow: visible; }
+.offer-art g { transform-box: fill-box; transform-origin: 50% 100%; }
+
+/* Kind cards */
+.offer-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.offer-kinds button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 18px 10px 16px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; text-align: center; cursor: pointer; transition: border-color .2s, background .2s, transform .25s cubic-bezier(.2, .8, .2, 1); }
+.offer-kinds button:hover { border-color: #86c79b; transform: translateY(-3px); }
+.offer-kinds button:focus-visible { outline: 3px solid #16a34a; outline-offset: 3px; }
+.offer-kinds button[aria-pressed=true] { border-color: var(--green); background: var(--green-tint); }
+.offer-kinds strong { margin-top: 10px; font-size: 16px; }
+.offer-kinds small { font-size: 13px; color: var(--ink-soft); }
+.offer-first { padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: #fff; }
+.offer-first h2 { margin: 0 0 20px; font-size: 22px; }
+
+/* On the first page every picture moves; later only the one touched or chosen. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .swing { transform-origin: 50% 22%; animation: offer-swing 1.8s ease-in-out infinite; }
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .lift { animation: offer-lift 1.6s ease-in-out infinite; }
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .pop { animation: offer-pop 1.6s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .drop { animation: offer-drop 2s cubic-bezier(.3, 1.3, .5, 1) infinite; }
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .drop.late { animation-delay: .18s; }
+  :is(.offer-first, .offer-kinds button:is(:hover, :focus-visible, [aria-pressed=true])) .climb { animation: offer-climb 2.4s cubic-bezier(.4, 0, .3, 1) infinite; }
+  .offer-builder, .offer-list > *, .offer-first { animation: offer-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .offer-list > :nth-child(2) { animation-delay: .05s; } .offer-list > :nth-child(3) { animation-delay: .1s; } .offer-list > :nth-child(n + 4) { animation-delay: .15s; }
+  .offer-bill .pays strong { animation: offer-total .4s cubic-bezier(.3, 1.6, .5, 1); }
+}
+@keyframes offer-swing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes offer-lift { 0%, 100% { transform: none; } 50% { transform: translateY(-6px); } }
+@keyframes offer-pop { 0%, 20% { transform: scale(.4); opacity: 0; } 50%, 90% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes offer-drop { 0% { transform: translateY(-26px); opacity: 0; } 35%, 88% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes offer-climb { 0%, 15% { transform: none; } 35%, 50% { transform: translate(26px, -14px); } 70%, 92% { transform: translate(53px, -30px); } 100% { transform: none; } }
+@keyframes offer-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes offer-total { from { transform: scale(.8); } }
+
+/* Ticket */
+.offer-ticket { --stub: #dcfce7; position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+.kind-buy_get, .kind-combo { --stub: #fdf0cf; }
+.offer-stub { position: relative; display: grid; place-items: center; border-right: 2px dashed #9cc7aa; border-radius: 17px 0 0 17px; background: var(--stub); }
+/* The two notches a ticket is torn at. */
+.offer-stub::before, .offer-stub::after { content: ''; position: absolute; right: -11px; width: 20px; height: 10px; border: 1px solid var(--line); background: var(--page); }
+.offer-stub::before { top: -1px; border-top: 0; border-radius: 0 0 20px 20px; }
+.offer-stub::after { bottom: -1px; border-bottom: 0; border-radius: 20px 20px 0 0; }
+.offer-body { display: grid; align-content: start; justify-items: start; gap: 4px; padding: 16px 18px 14px 24px; min-width: 0; }
+.offer-big { font-size: 24px; line-height: 1.15; letter-spacing: -.4px; color: var(--green-dark); overflow-wrap: anywhere; }
+.offer-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.offer-body p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
+.offer-ticket.quiet .offer-stub { background: #edf1ee; }
+.offer-ticket.quiet .offer-art { filter: grayscale(1); opacity: .65; }
+.offer-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 18px; }
+.offer-list .offer-body { padding-right: 18px; }
+.offer-list .offer-big { padding-right: 96px; }
+.offer-list ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; padding: 0; list-style: none; }
+.offer-list li { padding: 3px 10px; border-radius: 8px; background: var(--green-tint); font-size: 13px; }
+.offer-list li.code { background: var(--green-dark); color: #fff; font-weight: 600; }
+.offer-state.MuiChip-root { position: absolute; top: 16px; right: 16px; font-weight: 600; background: #e4e9e6; color: #35423a; }
+.offer-state.active.MuiChip-root { background: var(--green); color: #fff; }
+.offer-state.scheduled.MuiChip-root { background: #fdeccf; color: #6d4300; }
+.offer-acts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0 -8px; }
+
+/* Slow sellers */
+.slow { min-width: 0; padding: 20px 22px; border: 1px solid #efd58e; border-radius: 18px; background: #fffaeb; }
+.slow-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.slow h2 { margin: 0; font-size: 19px; }
+.slow-head p { margin: 4px 0 0; font-size: 14px; color: var(--ink-soft); }
+.slow-head .MuiTextField-root { flex: 0 0 150px; }
+.slow-head .MuiInputBase-root { background: #fff; }
+.slow .rail-track > button { flex: 0 0 236px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink-soft); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
+.slow .rail-track > button:hover { border-color: #86c79b; }
+.slow .rail-track > button:focus-visible { outline: 3px solid #16a34a; outline-offset: -3px; }
+.slow .rail-track > button[aria-pressed=true] { border-color: var(--green); background: var(--green-tint); }
+.slow button strong { font-size: 15px; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.slow .slow-sold { font-weight: 700; color: #92400e; }
+.slow .slow-add { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 700; color: var(--green); }
+@media (max-width: 600px) { .slow { padding: 16px; } .slow-head { flex-direction: column; align-items: stretch; } .slow-head .MuiTextField-root { flex: none; } }
+
+/* Making an offer */
+.offer-builder { display: grid; gap: 20px; }
+.offer-builder > header { display: flex; align-items: center; gap: 8px; }
+.offer-builder h1 { margin: 0; font-size: 30px; outline: none; }
+.offer-columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.offer-form { display: grid; gap: 16px; min-width: 0; }
+.offer-form > .MuiPaper-root { display: grid; gap: 18px; padding: 22px; border-radius: 18px; }
+.offer-form > .MuiPaper-root > * { min-width: 0; }
+.offer-form h2 { margin: 0; font-size: 19px; }
+.offer-form .till-choice legend:empty { display: none; }
+.offer-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: start; }
+.offer-line { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: 10px; align-items: center; }
+.offer-line:has(> :nth-child(4)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 130px auto; }
+.offer-more.MuiButton-root { justify-self: start; }
+.offer-preview { position: sticky; top: calc(var(--app-header-height, 77px) + 16px); display: grid; gap: 16px; }
+.offer-preview .MuiInputBase-root { background: #fff; }
+.offer-wait { margin: 0; padding: 18px; border: 2px dashed #b9cfc0; border-radius: 14px; font-size: 14px; text-align: center; color: var(--ink-soft); }
+.offer-bill { display: grid; gap: 7px; padding: 18px 18px 26px; background: #fff; font-size: 14px; filter: drop-shadow(0 4px 10px #14301f1f);
+  /* Torn paper edge */
+  --tear: 9px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(2 * var(--tear)) 100%; }
+.offer-bill h3 { margin: 0 0 4px; font-size: 15px; }
+.offer-bill > div { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+.offer-bill > div > :last-child { white-space: nowrap; }
+.offer-bill hr { width: 100%; margin: 3px 0; border: 0; border-top: 1px dashed #9db5a5; }
+.offer-bill .less { color: var(--green); font-weight: 700; }
+.offer-bill .pays { align-items: baseline; font-weight: 700; }
+.offer-bill .pays strong { font-size: 25px; }
+@media (max-width: 1250px) { .offer-columns { grid-template-columns: minmax(0, 1fr); } .offer-preview { position: static; } .offer-kinds { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+@media (max-width: 600px) {
+  .offer-kinds { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .offer-first, .offer-form > .MuiPaper-root { padding: 16px; }
+  .offer-form .till-choice > div { grid-auto-flow: row; }
+  .offer-ticket { grid-template-columns: 92px minmax(0, 1fr); }
+  .offer-stub .offer-art { width: 72px; height: 54px; }
+  .offer-body { padding: 14px 14px 12px 20px; }
+  .offer-line, .offer-line:has(> :nth-child(4)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .offer-line > .MuiAutocomplete-root, .offer-line:has(> :nth-child(4)) > :first-child { grid-column: 1 / -1; }
+}

@@ -9,15 +9,15 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
 import QrCode2Outlined from "@mui/icons-material/QrCode2Outlined";
 import QrCodeScannerOutlined from "@mui/icons-material/QrCodeScannerOutlined";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, key, money, post, quantity, amount } from "../api";
 import { useApp } from "../context";
-import type { Sale, Stock } from "../types";
+import type { OfferHint, Sale, Stock } from "../types";
 import { useConfirmDialog } from "../ConfirmDialog";
 import { Heading } from "./shared";
 import { Receipt } from "./receipts";
 import { asksQuantity, cashOptions, nextQuantity, startQuantity } from "../store/quantity";
-import { BillLine, Choice, lineProblem, ProductPicker, type PosVariant } from "./posParts";
+import { BillLine, BillOffer, Choice, lineProblem, ProductPicker, type PosVariant } from "./posParts";
 import "./pos.css";
 
 type HeldBill = { cart: { variant_id: number; quantity: number }[]; customer: POSCustomerDraft };
@@ -40,6 +40,9 @@ export function POS({ branch }: { branch: number }) {
   const [customerAddress, setCustomerAddress] = useState(savedDraft?.customerAddress || "");
   const [rationCardNumber, setRationCardNumber] = useState(savedDraft?.rationCardNumber || savedDraft?.customer?.ration_card_number || "");
   const [rewardDiscount, setRewardDiscount] = useState(savedDraft?.rewardDiscount || "0");
+  const [voucherCode, setVoucherCode] = useState(savedDraft?.voucherCode || "");
+  const [skipOffer, setSkipOffer] = useState(savedDraft?.skipOffer || false);
+  function resetDiscounts() { setRewardDiscount("0"); setVoucherCode(""); setSkipOffer(false); }
   const [isReferred, setIsReferred] = useState(savedDraft?.isReferred ?? !!savedDraft?.customer?.referred_by_mobile);
   const [referredByMobile, setReferredByMobile] = useState(savedDraft?.referredByMobile || savedDraft?.customer?.referred_by_mobile || "");
   function setReferral(mobile?: string | null) { setIsReferred(!!mobile); setReferredByMobile(mobile || ""); }
@@ -92,7 +95,7 @@ export function POS({ branch }: { branch: number }) {
   const lastCart = useRef(JSON.stringify(cart));
   const storageWarning = useRef(false);
   function saveDraft(requestKey = keyRef.current) {
-    const draft: POSDraft = { version: 1, customer: preparedCustomer, previousCustomer, customerMobile, customerName, customerAddress, customerType, rationCardNumber, isReferred, referredByMobile, rewardDiscount, cart, paymentMethod, amountTendered, splitCash, splitCard, splitUpi, requestKey };
+    const draft: POSDraft = { version: 1, customer: preparedCustomer, previousCustomer, customerMobile, customerName, customerAddress, customerType, rationCardNumber, isReferred, referredByMobile, rewardDiscount, voucherCode, skipOffer, cart, paymentMethod, amountTendered, splitCash, splitCard, splitUpi, requestKey };
     try {
       if (!preparedCustomer && !previousCustomer && !cart.length && !customerMobile && !customerName && !customerAddress) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, JSON.stringify(draft));
@@ -103,7 +106,7 @@ export function POS({ branch }: { branch: number }) {
   useEffect(() => {
     if (lastCart.current !== JSON.stringify(cart)) { keyRef.current = ""; lastCart.current = JSON.stringify(cart); }
     saveDraft();
-  }, [preparedCustomer, previousCustomer, customerMobile, customerName, customerAddress, customerType, rationCardNumber, isReferred, referredByMobile, rewardDiscount, cart, paymentMethod, amountTendered, splitCash, splitCard, splitUpi]);
+  }, [preparedCustomer, previousCustomer, customerMobile, customerName, customerAddress, customerType, rationCardNumber, isReferred, referredByMobile, rewardDiscount, voucherCode, skipOffer, cart, paymentMethod, amountTendered, splitCash, splitCard, splitUpi]);
   const stockQuery = useQuery({
     queryKey: ["inventory", branch],
     queryFn: () => api<Stock[]>(`/inventory?branch_id=${branch}`),
@@ -193,16 +196,20 @@ export function POS({ branch }: { branch: number }) {
   const rewardWallet = useQuery({queryKey:["pos-reward-wallet",preparedCustomer?.mobile],queryFn:()=>api<{balance:string;available:string}>(`/pos/rewards/balance?mobile=${preparedCustomer!.mobile}`),enabled:!!preparedCustomer,refetchInterval:15000});
   const discountInputValid = /^(\d+)(\.\d{0,2})?$/.test(rewardDiscount || "0");
   const rewardQuote = useQuery({
-    queryKey:["pos-reward-quote",branch,preparedCustomer?.customer_id,preparedCustomer?.customer_type,JSON.stringify(cart),rewardDiscount,baseSubtotal],
-    queryFn:()=>post<{subtotal:string;discount:string;total:string;balance:string;remaining_balance:string;items:{variant_id:number;price:string;line_total:string}[]}>("/pos/rewards/quote",{branch_id:branch,customer_id:preparedCustomer!.customer_id,customer_mobile:preparedCustomer!.mobile,customer_type:preparedCustomer!.customer_type || "retailer",items:cart,reward_discount:rewardDiscount || "0",payment_method:"upi"}),
+    queryKey:["pos-reward-quote",branch,preparedCustomer?.customer_id,preparedCustomer?.customer_type,JSON.stringify(cart),rewardDiscount,baseSubtotal,voucherCode,skipOffer],
+    queryFn:()=>post<{subtotal:string;offer_name:string|null;offer_discount:string;offer_message:string;offer_hints:OfferHint[];discount:string;total:string;balance:string;remaining_balance:string;items:{variant_id:number;price:string;line_total:string}[]}>("/pos/rewards/quote",{branch_id:branch,customer_id:preparedCustomer!.customer_id,customer_mobile:preparedCustomer!.mobile,customer_type:preparedCustomer!.customer_type || "retailer",items:cart,reward_discount:rewardDiscount || "0",voucher_code:voucherCode,skip_offer:skipOffer,payment_method:"upi"}),
     enabled:!!preparedCustomer&&!!cart.length&&discountInputValid&&pricesReady,
     retry:false,staleTime:0,refetchInterval:15000,
+    // Keeps the offer and total steady while the next price is on its way. Payment still waits for the fresh one.
+    placeholderData:keepPreviousData,
   });
-  const rewardReady = discountInputValid && rewardQuote.isSuccess && !rewardQuote.isFetching && !rewardQuote.isError;
-  const quotedPrices=new Map(rewardQuote.data?.items.map(item=>[item.variant_id,item.price]));
+  const quoted = preparedCustomer && cart.length && !rewardQuote.isError ? rewardQuote.data : undefined;
+  const rewardReady = !!quoted && discountInputValid && !rewardQuote.isFetching && !rewardQuote.isPlaceholderData;
+  const quotedPrices=new Map((rewardQuote.isPlaceholderData ? undefined : quoted)?.items.map(item=>[item.variant_id,item.price]));
   const items=baseItems.map(item=>({...item,v:{...item.v,price:quotedPrices.get(item.variant_id)||item.v.price}}));
-  const subtotal=rewardQuote.data&&!rewardQuote.isError?Number(rewardQuote.data.subtotal):baseSubtotal;
-  const total = rewardQuote.data && !rewardQuote.isError ? Number(rewardQuote.data.total) : subtotal;
+  const subtotal = quoted ? Number(quoted.subtotal) : baseSubtotal;
+  const total = quoted ? Number(quoted.total) : subtotal;
+  const offerDiscount = Number(quoted?.offer_discount || 0), rewardUsed = Number(quoted?.discount || 0);
   function add(id: number) {
     if (!hasShift) { notify("Open your cashier shift before adding products to the bill."); return; }
     const v = variants.find((x) => x.id === id)!;
@@ -337,6 +344,9 @@ export function POS({ branch }: { branch: number }) {
               ? amountTendered
               : undefined,
           expected_subtotal: subtotal.toFixed(2),
+          voucher_code: voucherCode,
+          skip_offer: skipOffer,
+          expected_offer_discount: offerDiscount.toFixed(2),
         },
         keyRef.current,
       );
@@ -351,7 +361,7 @@ export function POS({ branch }: { branch: number }) {
       setPreparedCustomer(null);
       setCustomerAddress("");
       setRationCardNumber("");
-      setRewardDiscount("0");
+      resetDiscounts();
       setReferral();
       setCustomerType("retailer");
       setPaymentOpen(false);
@@ -361,6 +371,7 @@ export function POS({ branch }: { branch: number }) {
       notify("Sale completed and customer saved.");
     } catch (err) {
       setError((err as Error).message);
+      void rewardQuote.refetch(); // A price or offer may have changed; show the new total straight away.
     } finally {
       setBusy(false);
     }
@@ -375,7 +386,7 @@ export function POS({ branch }: { branch: number }) {
     setCustomerMobile(""); setCustomerName("");
     setCustomerAddress("");
     setRationCardNumber("");
-    setRewardDiscount("0");
+    resetDiscounts();
     setReferral();
     setCustomerType("retailer");
     setAmountTendered(""); setSplitCash(""); setSplitCard(""); setSplitUpi("");
@@ -396,7 +407,7 @@ export function POS({ branch }: { branch: number }) {
       await qc.invalidateQueries({ queryKey: ["pos-prices"] });
       setCustomerMobile(customer.mobile); setCustomerName(customer.name); setPreparedCustomer(customer);
       setCart(held.cart);
-      setRewardDiscount("0");
+      resetDiscounts();
       setAmountTendered(""); setSplitCash(""); setSplitCard(""); setSplitUpi("");
       localStorage.removeItem("grove-held-" + branch);
       setHeld(null);
@@ -410,7 +421,7 @@ export function POS({ branch }: { branch: number }) {
     if (busy || scanBusy || preparing || pendingLoose || barcode.trim()) return;
     if (!await confirmation.ask("Clear all products, customer details and payment entries from this bill? Saved customer records will not be deleted.", { title: "Clear whole bill", confirmLabel: "Clear whole bill", danger: true })) return;
     setCart([]);
-    setRewardDiscount("0");
+    resetDiscounts();
     setPreparedCustomer(null); setPreviousCustomer(null);
     setCustomerMobile(""); setCustomerName(""); setCustomerAddress(""); setRationCardNumber(""); setReferral(); setCustomerType("retailer");
     setPaymentMethod("cash"); setAmountTendered(""); setSplitCash(""); setSplitCard(""); setSplitUpi(""); setPaymentOpen(false);
@@ -448,8 +459,8 @@ export function POS({ branch }: { branch: number }) {
     !customerLookup.isFetching && (!!preparedCustomer || !isReferred || (/^[6-9][0-9]{9}$/.test(referredByMobile) && referredByMobile !== customerMobile && referrerLookup.data?.found === true && !referrerLookup.isFetching && !referrerLookup.isError));
   const problems = items.some((x) => lineProblem(x.v, x.quantity, stocks.data ? stockLeft.get(x.variant_id) || 0 : undefined));
   const working = busy || scanBusy || preparing || !!pendingLoose;
-  const canPay = !!items.length && !!hasShift && !working && pricesReady && !problems;
-  const canComplete = !!items.length && !busy && !!hasShift && paymentValid && customerValid && pricesReady && rewardReady && !problems;
+  const canPay = !!items.length && !!hasShift && !working && pricesReady && !problems && !quoted?.offer_message;
+  const canComplete = !!items.length && !busy && !!hasShift && paymentValid && customerValid && pricesReady && rewardReady && !problems && !quoted?.offer_message;
   const wholesale = (preparedCustomer?.customer_type || customerType) === "wholesaler";
   const referralIncomplete = isReferred && !preparedCustomer && referrerLookup.data?.found !== true;
   const showMore = moreOpen || referralIncomplete;
@@ -568,7 +579,7 @@ export function POS({ branch }: { branch: number }) {
                 <small title={preparedCustomer.address || undefined}>{preparedCustomer.mobile} · {preparedCustomer.customer_code}{preparedCustomer.address ? ` · ${preparedCustomer.address}` : ""}</small>
               </div>
               <Button size="small" aria-label="Change customer" disabled={working} onClick={() => {
-                setPreviousCustomer(preparedCustomer); setPreparedCustomer(null); setRewardDiscount("0"); setCustomerMobile(""); setCustomerName(""); setCustomerAddress(""); setRationCardNumber(""); setReferral(); setBarcode(""); setScanMessage(null); setError("");
+                setPreviousCustomer(preparedCustomer); setPreparedCustomer(null); resetDiscounts(); setCustomerMobile(""); setCustomerName(""); setCustomerAddress(""); setRationCardNumber(""); setReferral(); setBarcode(""); setScanMessage(null); setError("");
                 setAmountTendered(""); setSplitCash(""); setSplitCard(""); setSplitUpi(""); keyRef.current = "";
               }}>Change</Button>
             </div>
@@ -577,6 +588,9 @@ export function POS({ branch }: { branch: number }) {
                 onChange={(next) => setCart((lines) => next <= 0 ? lines.filter((c) => c.variant_id !== x.variant_id) : lines.map((c) => c.variant_id === x.variant_id ? { ...c, quantity: next } : c))} />)}
             </ul> : <div className="till-lines till-empty">No items yet</div>}
             <div className="till-foot">
+              {!!items.length && <BillOffer name={quoted?.offer_name} saving={offerDiscount} message={quoted?.offer_message} hints={quoted?.offer_hints || []} code={voucherCode} skipped={skipOffer} disabled={working}
+                onCode={(code) => { setVoucherCode(code); setSkipOffer(false); keyRef.current = ""; }} onSkip={(skip) => { setSkipOffer(skip); setVoucherCode(""); keyRef.current = ""; }}
+                onAdd={(id) => add(id)} />}
               <div className="till-total"><span>{items.length} {items.length === 1 ? "item" : "items"}</span><strong>{money(total)}</strong></div>
               <Button className="till-pay" fullWidth variant="contained" disabled={!canPay} onClick={pay}>Take payment (F9)</Button>
               <div className="till-actions">
@@ -597,17 +611,16 @@ export function POS({ branch }: { branch: number }) {
             <DialogContent dividers>
               <div className="till-payment">
                 <div className="till-due">
-                  {rewardReady && Number(rewardQuote.data.discount) > 0 && <>
-                    <div><span>Subtotal</span><span>{money(subtotal)}</span></div>
-                    <div><span>Reward discount</span><span>−{money(rewardQuote.data.discount)}</span></div>
-                  </>}
+                  {offerDiscount + rewardUsed > 0 && <div><span>Subtotal</span><span>{money(subtotal)}</span></div>}
+                  {offerDiscount > 0 && <div><span>{quoted?.offer_name}</span><span>−{money(offerDiscount)}</span></div>}
+                  {rewardUsed > 0 && <div><span>Reward discount</span><span>−{money(rewardUsed)}</span></div>}
                   <div className="big"><span>To pay</span><strong>{money(total)}</strong></div>
                 </div>
                 {(rewardsAvailable > 0 || Number(rewardDiscount) !== 0) && <div className="till-reward">
-                  <span>Reward balance: <strong>{money(rewardsAvailable)}</strong>{rewardReady && Number(rewardQuote.data.discount) > 0 && <> · {money(rewardQuote.data.remaining_balance)} left after this bill</>}</span>
+                  <span>Reward balance: <strong>{money(rewardsAvailable)}</strong>{quoted && rewardUsed > 0 && <> · {money(quoted.remaining_balance)} left after this bill</>}</span>
                   <div>
                     <TextField size="small" fullWidth type="number" label="Reward discount to use (₹)" value={rewardDiscount} disabled={busy} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} onChange={e=>{setRewardDiscount(e.target.value);setError("");keyRef.current="";}} inputProps={{min:0,step:0.01}}/>
-                    <Button disabled={busy} sx={{ whiteSpace: "nowrap" }} onClick={() => { setRewardDiscount(String(Math.min(rewardsAvailable, subtotal))); setError(""); keyRef.current = ""; }}>Use all</Button>
+                    <Button disabled={busy} sx={{ whiteSpace: "nowrap" }} onClick={() => { setRewardDiscount(String(Math.round(Math.min(rewardsAvailable, subtotal - offerDiscount) * 100) / 100)); setError(""); keyRef.current = ""; }}>Use all</Button>
                   </div>
                   {!discountInputValid&&<Alert severity="warning">Enter a non-negative amount with up to two decimal places.</Alert>}
                 </div>}

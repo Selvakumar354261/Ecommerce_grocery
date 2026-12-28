@@ -89,6 +89,9 @@ class SaleIn(CartIn):
     customer_id:int|None=Field(default=None,gt=0)
     customer_type:Literal['retailer','wholesaler']|None=None
     reward_discount:Decimal=Field(default=Decimal('0'),ge=0,le=10000000,max_digits=12,decimal_places=2)
+    voucher_code:str=Field(default='',max_length=40)
+    skip_offer:bool=False
+    expected_offer_discount:Decimal|None=Field(default=None,ge=0,max_digits=12,decimal_places=2)
     customer_mobile: str = Field(pattern=r'^[6-9][0-9]{9}$')
     customer_name: str | None = Field(default=None,min_length=2,max_length=100)
     payment_method: Literal['cash','card','upi','split'] = 'cash'
@@ -143,11 +146,12 @@ class VariantIn(BaseModel):
     unit: str = Field(min_length=1,max_length=20)
     price: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
     wholesale_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
+    cost_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
     retail_price_slabs: list[QuantityPriceSlab] = Field(default_factory=list,max_length=50)
     wholesale_price_slabs: list[QuantityPriceSlab] = Field(default_factory=list,max_length=50)
-    min_qty: Decimal = Field(default=1,gt=0,max_digits=14,decimal_places=3)
-    step: Decimal = Field(default=1,gt=0,max_digits=14,decimal_places=3)
-    max_qty: Decimal = Field(default=100,gt=0,max_digits=14,decimal_places=3)
+    min_qty: Decimal = Field(default=Decimal(1),gt=0,max_digits=14,decimal_places=3)
+    step: Decimal = Field(default=Decimal(1),gt=0,max_digits=14,decimal_places=3)
+    max_qty: Decimal = Field(default=Decimal(100),gt=0,max_digits=14,decimal_places=3)
     @model_validator(mode='after')
     def limits(self):
         if self.wholesale_price_slabs and self.wholesale_price is None:raise ValueError('Set a default wholesale price before adding wholesale price slabs.')
@@ -179,6 +183,7 @@ class ProductUpdateIn(ProductDetailsIn):
 class PriceIn(BaseModel):
     price: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
     wholesale_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
+    cost_price: Decimal | None = Field(default=None,gt=0,le=1000000,max_digits=12,decimal_places=2)
     @model_validator(mode='after')
     def wholesale(self):
         if 'wholesale_price' in self.model_fields_set and self.wholesale_price is None:raise ValueError('Enter a positive wholesale selling price; it cannot be cleared.')
@@ -258,6 +263,18 @@ class PurchaseIn(QuantityIn):
     branch_id: int = Field(gt=0)
     variant_id: int = Field(gt=0)
     unit_cost: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
+
+class PurchaseLineIn(QuantityIn):
+    variant_id: int = Field(gt=0)
+    unit_cost: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)
+
+class PurchaseOrderIn(BaseModel):
+    supplier_id: int = Field(gt=0)
+    branch_id: int = Field(gt=0)
+    items: list[PurchaseLineIn] = Field(min_length=1,max_length=200)
+
+class SupplierProductsIn(BaseModel):
+    variant_ids: list[int] = Field(min_length=1,max_length=500)
 
 class PurchaseReceiveIn(QuantityIn):
     unit_cost: Decimal = Field(gt=0,le=1000000,max_digits=12,decimal_places=2)

@@ -2,23 +2,28 @@
 from .common import *
 from .master_admin import router as master_admin_router
 from .native_details import router as native_details_router
-from .offers import router as offers_router
+from .offers import public as public_offers_router, router as offers_router
 from .vehicles import router as vehicles_router
 from .festivals import router as festivals_router
 from .commissions import router as commissions_router
 from .rewards import router as rewards_router
 from .stock_import import router as stock_import_router
+from .cost_prices import router as cost_prices_router
+from .purchase_invoices import router as purchase_invoices_router
 from . import auth_routes, shop_routes, orders_routes, delivery_routes, inventory_routes, sales_routes, purchasing_routes, products_routes, people_routes, customers_routes, reports_routes, shifts_routes
 
 app=FastAPI(title='CHINNU Commerce API',version='1.0.0',docs_url='/api/docs',openapi_url='/api/openapi.json',redoc_url=None)
 app.include_router(master_admin_router)
 app.include_router(native_details_router)
 app.include_router(offers_router)
+app.include_router(public_offers_router)
 app.include_router(vehicles_router)
 app.include_router(festivals_router)
 app.include_router(commissions_router)
 app.include_router(rewards_router)
 app.include_router(stock_import_router)
+app.include_router(cost_prices_router)
+app.include_router(purchase_invoices_router)
 
 @app.middleware('http')
 async def guard(request,call_next):

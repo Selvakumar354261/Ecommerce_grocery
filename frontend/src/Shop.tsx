@@ -30,7 +30,7 @@ import { ProductArt } from "./store/ProductArt";
 import { QuantityControl, sizeName } from "./store/ProductCard";
 
 export function Checkout() {
-  const { cart, setCart, catalogue, user, notify } = useApp(),
+  const { cart, setCart, add, catalogue, user, notify } = useApp(),
     navigate = useNavigate(),
     qc = useQueryClient();
   const [draft] = useState(() => {
@@ -419,6 +419,7 @@ export function Checkout() {
           </Typography>
           <TextField fullWidth label="Voucher code (optional)" value={voucherCode} onChange={e=>setVoucherCode(e.target.value.toUpperCase())} inputProps={{maxLength:40}} helperText="Leave blank for the best eligible automatic offer." sx={{mb:1}}/>
           <Button disabled={busy||!lat||!lon||(method==='delivery'&&!deviceLocation)} onClick={()=>void find()} sx={{mb:2}}>Apply / refresh offers</Button>
+          {branch?.offer_hints?.map(h=><Alert key={h.offer_name} severity="info" sx={{mb:2}} action={h.variant_id?<Button color="inherit" size="small" onClick={()=>add(h.variant_id!,Number(h.quantity))}>Add</Button>:undefined}>{h.text}</Alert>)}
           {branch?.offer_message&&<Alert severity="warning" sx={{mb:2}}>{branch.offer_message}</Alert>}
           <div className="total-line">
             <span>Products</span>

@@ -17,6 +17,9 @@ import { availableFirst, firstVariant, inStock, ProductCard } from "./ProductCar
 import { categoriesOf, categoryLink } from "./StoreHeader";
 import { nextSaving } from "./quantity";
 import { useScroller } from "./useScroller";
+import { headline, includes, namer, sentence, wholeShop } from "../offerText";
+import { Ticket } from "../OfferTicket";
+import { useOffers } from "./useOffers";
 
 const ALL = "/?view=all";
 const hasSaving = (p: Product) => p.variants.some((v) => inStock(v) && nextSaving(v, 0));
@@ -57,6 +60,26 @@ function Banners({ savings, samples }: { savings: boolean; samples: Product[] })
         ))}
       </div>
       <div className="banner-dots">{slides.map((s, i) => <button key={s.key} aria-label={`Show: ${s.title}`} aria-current={i === current} onClick={() => show(i)} />)}</div>
+    </section>
+  );
+}
+
+/** Running offers as tickets. Each one opens its own products. */
+function OfferRow() {
+  const { catalogue } = useApp(), offers = useOffers();
+  const { track, edges, measure, slide } = useScroller(offers.length);
+  if (!offers.length) return null;
+  const names = namer(catalogue);
+  return (
+    <section className="rail shop-offers" aria-label="Offers">
+      <div className="rail-head"><h2>Offers for you</h2></div>
+      <div className="rail-body">
+        {!edges.start && <IconButton className="rail-arrow left" aria-label="Scroll offers back" onClick={() => slide(-1)}><ChevronLeft /></IconButton>}
+        <div className="rail-track" ref={track} onScroll={measure}>
+          {offers.map((o) => <Link key={o.id} to={wholeShop(o) ? ALL : `/?offer=${o.id}`}><Ticket kind={o.discount_type} big={headline(o)} name={o.name}><p>{sentence(o, names)}</p>{o.customer_group === "new" && <small>For your first purchase</small>}{o.ends_at && <small>Until {new Date(o.ends_at).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</small>}</Ticket></Link>)}
+        </div>
+        {!edges.end && <IconButton className="rail-arrow right" aria-label="Scroll offers forward" onClick={() => slide(1)}><ChevronRight /></IconButton>}
+      </div>
     </section>
   );
 }
@@ -108,6 +131,7 @@ function Home({ scene }: { scene: boolean }) {
         </div>
       </section>
       {scene && banners}
+      <OfferRow />
       {savings.length >= 4 && <Rail title="Buy more, pay less" to="/?view=savings" products={savings.slice(0, 15)} />}
       {large.map((c) => <Rail key={c} title={c} to={categoryLink(c)} products={buyable(c).slice(0, 15)} />)}
       <Rail title={large.length ? "More to explore" : "Our products"} to={ALL} products={rest.slice(0, 20)} />
@@ -117,14 +141,14 @@ function Home({ scene }: { scene: boolean }) {
 }
 
 const PAGE = 40;
-function Listing({ q, category, view }: { q: string; category: string; view: string }) {
-  const { catalogue } = useApp();
+function Listing({ q, category, view, offer }: { q: string; category: string; view: string; offer: number }) {
+  const { catalogue } = useApp(), deal = useOffers().find((o) => o.id === offer);
   const [sort, setSort] = useState("relevance"), [available, setAvailable] = useState(false), [shown, setShown] = useState(PAGE);
-  useEffect(() => setShown(PAGE), [q, category, view, sort, available]);
+  useEffect(() => setShown(PAGE), [q, category, view, offer, sort, available]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const price = (p: Product) => Number(firstVariant(p)?.price || 0);
   const matches = catalogue.filter((p) => {
-    if (!p.variants.length || (category && p.category !== category) || (view === "savings" && !hasSaving(p)) || (available && !p.variants.some(inStock))) return false;
+    if (!p.variants.length || (category && p.category !== category) || (deal && !includes(deal, p)) || (view === "savings" && !hasSaving(p)) || (available && !p.variants.some(inStock))) return false;
     const text = [p.code, p.name, p.category, p.description, ...p.variants.map((v) => v.sku)].join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
@@ -133,7 +157,7 @@ function Listing({ q, category, view }: { q: string; category: string; view: str
   if (sort === "low") found.sort((a, b) => price(a) - price(b));
   if (sort === "high") found.sort((a, b) => price(b) - price(a));
   if (sort === "name") found.sort((a, b) => a.name.localeCompare(b.name));
-  const title = q ? `Results for “${q.trim()}”` : view === "savings" ? "Buy more, pay less" : category || "All products";
+  const title = deal ? deal.name : q ? `Results for “${q.trim()}”` : view === "savings" ? "Buy more, pay less" : category || "All products";
   return (
     <div className="listing">
       <aside aria-label="Categories">
@@ -144,7 +168,7 @@ function Listing({ q, category, view }: { q: string; category: string; view: str
       <div>
         <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><span>{title}</span></nav>
         <div className="listing-head">
-          <div><h1>{title}</h1><p role="status">{found.length} {found.length === 1 ? "product" : "products"}</p></div>
+          <div><h1>{title}</h1><p role="status">{found.length} {found.length === 1 ? "product" : "products"}</p>{deal && <p className="listing-deal">{sentence(deal, namer(catalogue))} It is taken off at checkout.</p>}</div>
           <div className="listing-tools">
             <FormControlLabel control={<Checkbox size="small" checked={available} onChange={(e) => setAvailable(e.target.checked)} />} label="In stock only" />
             <TextField select size="small" label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -174,16 +198,16 @@ export function StoreFooter() {
 export function Shop({ loading }: { loading: boolean }) {
   const [params] = useSearchParams();
   const { hash } = useLocation();
-  const q = params.get("q") || "", category = params.get("category") || "", view = params.get("view") || "";
-  const listing = !!(q.trim() || category || view);
+  const q = params.get("q") || "", category = params.get("category") || "", view = params.get("view") || "", offer = Number(params.get("offer")) || 0;
+  const listing = !!(q.trim() || category || view || offer);
   const { festival, pending } = useFestival();
-  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [listing, category, view, hash]);
+  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [listing, category, view, offer, hash]);
   return (
     <>
       {festival && !listing && <FestivalBanner festival={festival} />}
       <Container className="store" component="main" maxWidth="xl">
         {loading || pending ? <><Skeleton variant="rounded" height={260} /><div className="item-grid" style={{ marginTop: 24 }}>{[1, 2, 3, 4, 5, 6].map((x) => <Skeleton key={x} variant="rounded" height={330} />)}</div></>
-          : listing ? <Listing q={q} category={category} view={view} /> : <Home scene={festival?.banner === "big"} />}
+          : listing ? <Listing q={q} category={category} view={view} offer={offer} /> : <Home scene={festival?.banner === "big"} />}
       </Container>
       <StoreFooter />
     </>

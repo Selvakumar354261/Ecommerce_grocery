@@ -84,11 +84,11 @@ def eligibility(db, data, user=None):
     subtotal=sum((line['line_total'] for line in checked),Decimal(0))
     for option in result:
         from .offers import choose_offer
-        promotion=choose_offer(db,checked,option['id'],user,getattr(data,'voucher_code',''))
+        promotion=choose_offer(db,checked,option['id'],user,getattr(data,'voucher_code',''),hints=True)
         offer=promotion['offer']
         option['subtotal']=str(money(subtotal))
         option['discount']=str(promotion['discount']);option['offer_name']=offer.name if offer else None
-        option['offer_message']=promotion['message']
+        option['offer_message']=promotion['message'];option['offer_hints']=promotion['hints']
         option['total']=str(money(subtotal-promotion['discount']+Decimal(option['delivery_fee'])))
     first=next((x for x in result if x['eligible']),None)
     if first: first['recommended']=True
@@ -109,7 +109,9 @@ def idempotent(db,user,operation,key,payload,fn):
     return response
 
 def create_order(db,user,data):
-    b=get_or_404(db,Branch,data.branch_id,True)
+    # A plain FOR UPDATE here also blocks counter bills that already hold the stock rows, which is a deadlock.
+    b=db.scalar(select(Branch).where(Branch.id==data.branch_id).with_for_update(key_share=True).execution_options(populate_existing=True))
+    if not b:raise HTTPException(404,'Branch was not found.')
     if not b.active or not b.accepting_orders: raise HTTPException(409,'This branch is not accepting orders.')
     delivery_distance=Decimal(str(distance(data.latitude,data.longitude,b.latitude,b.longitude))) if data.method=='delivery' else None
     requires_approval=data.method=='delivery' and delivery_distance>b.radius_km
@@ -123,7 +125,7 @@ def create_order(db,user,data):
     if data.expected_subtotal is not None and data.expected_subtotal!=subtotal:
         raise HTTPException(409,'Product prices changed. Refresh the catalogue and review your total.')
     fee=Decimal(0) if requires_approval else (distance_delivery_fee(b,delivery_distance) if data.method=='delivery' else Decimal(0))
-    from .offers import choose_offer
+    from .offers import choose_offer, record_use
     promotion=choose_offer(db,checked,b.id,user,getattr(data,'voucher_code',''),lock=True,strict=True)
     discount=promotion['discount'];offer=promotion['offer']
     if data.expected_discount is not None and data.expected_discount!=discount:
@@ -133,7 +135,7 @@ def create_order(db,user,data):
     db.add(order);db.flush()
     order.discount=discount;order.offer_id=offer.id if offer else None;order.offer_name=offer.name if offer else None
     order.voucher_code=offer.code if offer else None;order.total=money(order.subtotal-discount+order.delivery_fee)
-    if offer:db.add(OfferRedemption(order_id=order.id,offer_id=offer.id,user_id=user.id,discount=discount))
+    if offer:record_use(db,offer,discount,order=order,user=user)
     for x in checked: db.add(OrderItem(order_id=order.id,**x))
     note='Order placed outside normal delivery coverage; awaiting manager approval within 24 hours.' if requires_approval else 'Stock reserved; awaiting branch confirmation.'
     db.add(OrderEvent(order_id=order.id,status=status,actor_id=user.id,note=note))
@@ -238,8 +240,17 @@ def resolve_pos_customer(db,mobile,name=None):
     return customer
 
 
+def sale_offer(db,data,customer,checked,lock=False,hints=False):
+    """Best offer for a counter bill, already shared over its lines."""
+    from .offers import apply_share, choose_offer
+    if data.skip_offer:promotion={'offer':None,'discount':Decimal(0),'message':'','hints':[],'shares':[Decimal(0)]*len(checked)}
+    else:promotion=choose_offer(db,checked,data.branch_id,code=data.voucher_code,lock=lock,strict=lock,channel='counter',customer=customer,hints=hints)
+    apply_share(checked,promotion['shares'])
+    return promotion
+
 def create_sale(db,user,data):
     from .rewards import lock_rewards, validate_discount, allocate_discount, record_sale
+    from .offers import record_use
     shift=db.scalar(select(Shift).where(Shift.actor_id==user.id,Shift.branch_id==data.branch_id,Shift.closed_at==None).with_for_update())
     if not shift:raise HTTPException(409,'Open a cashier shift before completing a sale.')
     lock_rewards(db)
@@ -251,9 +262,13 @@ def create_sale(db,user,data):
     total=sum((x['line_total'] for x in checked),Decimal(0))
     if data.expected_subtotal is not None and total!=data.expected_subtotal:raise HTTPException(409,'Product prices changed. Refresh and review the bill.')
     subtotal=total
-    discount=validate_discount(db,customer.mobile,subtotal,data.reward_discount)
+    promotion=sale_offer(db,data,customer,checked,lock=True)
+    offer=promotion['offer'];offer_discount=promotion['discount']
+    # A till that has not seen this offer would collect the wrong amount, so it must refresh first.
+    if (data.expected_offer_discount or Decimal(0))!=offer_discount:raise HTTPException(409,'The offer on this bill changed. Check the new total and take the payment again.')
+    discount=validate_discount(db,customer.mobile,subtotal-offer_discount,data.reward_discount)
     allocate_discount(checked,discount)
-    total=subtotal-discount
+    total=subtotal-offer_discount-discount
     if total==0:
         if data.payments or (data.amount_tendered is not None and data.amount_tendered!=0):raise HTTPException(422,'This bill is fully covered by rewards. No payment is required.')
         allocations={}
@@ -277,7 +292,7 @@ def create_sale(db,user,data):
     else:
         if data.amount_tendered is not None and not (total==0 and data.amount_tendered==0):raise HTTPException(422,'Cash received is only used when a cash portion exists.')
         amount_tendered=None;change_due=Decimal(0)
-    sale=Sale(branch_id=data.branch_id,actor_id=user.id,shift_id=shift.id,total=total,subtotal=subtotal,reward_discount=discount,payment_method=data.payment_method,amount_tendered=amount_tendered,change_due=change_due,customer_id=customer.id,customer_name=customer.name,customer_mobile=customer.mobile,customer_code=customer.public_code,customer_type=customer.customer_type)
+    sale=Sale(branch_id=data.branch_id,actor_id=user.id,shift_id=shift.id,total=total,subtotal=subtotal,offer_id=offer.id if offer else None,offer_name=offer.name if offer else None,voucher_code=offer.code if offer else None,offer_discount=offer_discount,reward_discount=discount,payment_method=data.payment_method,amount_tendered=amount_tendered,change_due=change_due,customer_id=customer.id,customer_name=customer.name,customer_mobile=customer.mobile,customer_code=customer.public_code,customer_type=customer.customer_type)
     db.add(sale);db.flush()
     for method,payment_amount in allocations.items():db.add(SalePayment(sale_id=sale.id,method=method,amount=payment_amount))
     for x in checked:
@@ -286,9 +301,10 @@ def create_sale(db,user,data):
         s.on_hand-=x['quantity']
         db.add(SaleItem(sale_id=sale.id,**x))
         db.add(Movement(branch_id=data.branch_id,variant_id=x['variant_id'],delta=-x['quantity'],kind='pos_sale',reference=f'POS-{sale.id}',actor_id=user.id))
+    if offer:record_use(db,offer,offer_discount,sale=sale)
     record_sale(db,sale,customer)
-    audit(db,user,'sale.create',sale.id,reward_discount=str(discount))
-    return {'id':sale.id,'number':f'POS-{sale.id:06d}','total':str(total),'subtotal':str(subtotal),'reward_discount':str(discount),'payment_method':sale.payment_method,'payments':[{'method':method,'amount':str(payment_amount)} for method,payment_amount in allocations.items()],'change_due':str(money(change_due))}
+    audit(db,user,'sale.create',sale.id,reward_discount=str(discount),offer=offer.name if offer else None,offer_discount=str(offer_discount))
+    return {'id':sale.id,'number':f'POS-{sale.id:06d}','total':str(total),'subtotal':str(subtotal),'offer_name':sale.offer_name,'offer_discount':str(offer_discount),'reward_discount':str(discount),'payment_method':sale.payment_method,'payments':[{'method':method,'amount':str(payment_amount)} for method,payment_amount in allocations.items()],'change_due':str(money(change_due))}
 
 def expire_reservations(db):
     expired=db.scalars(select(Order).where(or_(and_(Order.status=='placed',Order.expires_at<=now()),and_(Order.status=='approval_pending',Order.approval_expires_at<=now())),Order.reserved_active==True).order_by(Order.id).with_for_update(skip_locked=True).limit(100)).all()

@@ -18,13 +18,19 @@ router=APIRouter(prefix='/api/v1/inventory')
 HEADERS=('branch_id','sku','product','option','unit','current_on_hand','new_on_hand')
 
 
+def column_name(index):
+    name=''
+    while index>=0:index,name=index//26-1,chr(65+index%26)+name
+    return name
+
+
 def workbook(records, headers=HEADERS, sheet_name='Stock', numeric_columns=(0,5,6)):
     """Small dependency-free XLSX writer for the application's download endpoint."""
     rows=[]
     for n,record in enumerate([headers,*records],1):
         cells=[]
         for i,value in enumerate(record):
-            ref=f'{chr(65+i)}{n}'
+            ref=f'{column_name(i)}{n}'
             if n>1 and i in numeric_columns and value!='':
                 cells.append(f'<c r="{ref}"><v>{value}</v></c>')
             else:cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{escape(str(value))}</t></is></c>')

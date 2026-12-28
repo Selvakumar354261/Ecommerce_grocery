@@ -1,21 +1,51 @@
-/* Customer and staff sign-in: the card stands in front of a moving street that fills the page. */
-.login-page { --street: clamp(170px, 31vh, 300px); position: relative; isolation: isolate; display: grid; min-height: calc(100dvh - 72px); overflow: hidden; color: #0f3d22; background: linear-gradient(#8fdcf0, #d3f4e6 46%, #fff1bf 78%); }
+/* Customer and staff sign-in: a tall white sheet glides over a moving street, from one side of the screen to the other. */
+.login-page { --street: clamp(170px, 31vh, 300px); --sheet: clamp(400px, 38vw, 540px); --slide: cubic-bezier(.76, 0, .18, 1); position: relative; isolation: isolate; container-type: inline-size; display: grid; min-height: calc(100dvh - 72px); overflow: hidden; overflow: clip; color: #0f3d22; background: linear-gradient(#8fdcf0, #d3f4e6 46%, #fff1bf 78%); }
 .login-page.staff { min-height: calc(100dvh - 65px); color: #fff; background: linear-gradient(#050f24, #0b2c3a 45%, #1c6b52 82%); }
-.login-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 450px); align-items: center; align-content: center; gap: 72px; width: min(1180px, 100% - 64px); margin: 0 auto; padding: 24px 0 clamp(28px, 30vh - 135px, 150px); }
-.login-page aside { align-self: start; padding-top: 76px; }
-.login-page h2 { margin: 0; font-size: clamp(36px, 4.1vw, 56px); line-height: 1.04; letter-spacing: -1.5px; font-weight: 800; text-wrap: balance; }
-.login-page h2 span { display: inline-block; white-space: pre; }
-.login-page aside p { max-width: 440px; margin: 16px 0 24px; font-size: 18px; line-height: 1.5; font-weight: 500; }
-.login-page aside ul { display: grid; justify-items: start; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 15px; font-weight: 700; }
-.login-page aside li { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; border-radius: 30px; background: #ffffffd9; color: #14532d; box-shadow: 0 4px 14px #14301f1f; }
-.login-page aside li svg { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: #15803d; color: #fff; }
+.login-page > .fx-pause { position: absolute; bottom: 14px; transition: transform .9s var(--slide); }
+.login-page.flip > .fx-pause { transform: translateX(calc(100cqw - 100% - 28px)); }
 
-/* Stays with the road instead of the window, so it never covers the form. */
-.login-page > .fx-pause { position: absolute; bottom: 14px; }
+/* The sheet and the two layers that trail behind it. */
+.login-sheets { position: relative; display: grid; width: var(--sheet); margin: 20px 20px 20px auto; }
+.login-sheets > * { grid-area: 1 / 1; border-radius: 34px; transition: transform .95s var(--slide); }
+.login-sheets > i { background: #15803d; } .staff .login-sheets > i { background: #34d399; }
+.login-sheets > i:first-child { transform: translateX(-20px) scaleY(.94); opacity: .22; transition-duration: 1.35s; }
+.login-sheets > i:nth-child(2) { transform: translateX(-10px) scaleY(.97); opacity: .45; transition-duration: 1.15s; }
+.flip .login-sheets > section { transform: translateX(calc(-100cqw + 100% + 40px)); }
+.flip .login-sheets > i:first-child { transform: translateX(calc(-100cqw + 100% + 60px)) scaleY(.94); }
+.flip .login-sheets > i:nth-child(2) { transform: translateX(calc(-100cqw + 100% + 50px)) scaleY(.97); }
+.login-card { position: relative; display: grid; align-content: center; padding: 26px clamp(28px, 4vw, 60px); background: #fff; color: #14301f; box-shadow: 0 24px 70px #0a2a1840; overflow: hidden; overflow: clip; }
+.login-avatar { position: relative; width: 104px; height: 104px; margin-bottom: 18px; padding: 5px; border-radius: 50%; background: conic-gradient(#15803d, #bbf7d0, #fde047, #15803d); }
+.login-avatar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; }
+.login-friend { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(#cdf3dc, #86d9a4); }
+.staff .login-friend { background: linear-gradient(#123a4a, #1c6b52); }
+.login-stages { display: flex; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; font-size: 13px; font-weight: 700; color: #5d7466; }
+.login-stages li { flex: 1; padding-top: 9px; background: linear-gradient(#dfeee4, #dfeee4) top / 100% 4px no-repeat; position: relative; }
+.login-stages li::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 4px; background: #15803d; transform: scaleX(0); transform-origin: left; transition: transform .8s var(--slide); }
+.login-stages .on::before, .login-stages .done::before { transform: none; } .login-stages .on { color: #14532d; }
+.focus-glide { position: absolute; top: 0; left: 0; border-radius: 14px; box-shadow: 0 0 0 5px #bbf7d0; opacity: 0; pointer-events: none; }
+.focus-glide.on { opacity: 1; }
+.login-card form { position: relative; z-index: 1; }
+.code-glide { position: absolute; z-index: 1; top: 0; left: 0; width: calc((100% - 5 * var(--gap)) / 6); height: 100%; border: 2px solid #15803d; border-radius: 14px; box-shadow: 0 0 0 4px #bbf7d0; opacity: 0; pointer-events: none; transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), opacity .2s; }
+.code-field input:focus ~ .code-glide { opacity: 1; }
 
-.login-place { position: relative; min-width: 0; }
-.login-friend { display: block; position: relative; width: 210px; margin: 0 auto -4px; overflow: visible; }
-.login-card { position: relative; padding: 34px 34px 28px; border-radius: 28px; background: #fff; color: #14301f; box-shadow: 0 24px 60px #0a2a1859, 0 0 0 6px #ffffff59; }
+/* Headlines and tiles on the free side. */
+.login-story { position: absolute; z-index: 0; top: clamp(24px, 8vh, 84px); left: 5cqw; width: calc(100cqw - var(--sheet) - 40px - 9cqw); transition: transform 1.05s var(--slide); }
+.flip .login-story { transform: translateX(calc(var(--sheet) + 30px)); }
+.story-slides { display: grid; } .story-slides > div { grid-area: 1 / 1; }
+.login-story h2 { margin: 0; font-size: clamp(38px, 4.7vw, 72px); line-height: 1.04; letter-spacing: -2.2px; font-weight: 800; }
+.story-slides .line { display: block; overflow: hidden; overflow: clip; overflow-clip-margin: 2px; padding-bottom: .1em; margin-bottom: -.1em; } .story-slides .line > span { display: inline-block; white-space: nowrap; }
+.login-story p { margin: 14px 0 20px; font-size: 18px; line-height: 1.5; font-weight: 500; }
+.story-bars { display: flex; gap: 2px; margin-left: -6px; }
+.story-bars button { padding: 10px 6px; border: 0; background: none; cursor: pointer; } .story-bars button:focus-visible { outline: 3px solid #16a34a; border-radius: 8px; }
+.story-bars button::before { content: ""; display: block; width: 22px; height: 5px; border-radius: 5px; background: currentColor; opacity: .28; transition: width .5s var(--slide); } .story-bars { color: inherit; } .story-bars button { position: relative; color: inherit; }
+.story-bars .on::before { width: 64px; }
+.story-bars i { position: absolute; left: 6px; top: 10px; width: 64px; height: 5px; border-radius: 5px; background: #15803d; transform: scaleX(0); transform-origin: left; } .staff .story-bars i { background: #6ee7b7; } .story-bars .on i { transform: none; }
+.story-tiles { margin-top: 16px; overflow: hidden; mask-image: linear-gradient(90deg, #0000, #000 7%, #000 88%, #0000); }
+.story-tiles > div { display: flex; width: max-content; } .story-tiles ul { display: flex; gap: 14px; margin: 0; padding: 8px 14px 14px 0; list-style: none; }
+.story-tiles li { display: flex; align-items: center; gap: 10px; height: 66px; padding: 8px 22px 8px 10px; border: 1px solid #ffffffb3; border-radius: 20px; background: linear-gradient(120deg, #ffffffeb, #ffffffa6); color: #14532d; font-size: 16px; box-shadow: 0 6px 16px #0a2a1821; white-space: nowrap; }
+.story-tiles li svg { width: 48px; height: 48px; flex: none; }
+.story-tiles .product-art { width: 50px; height: 50px; flex: none; border-radius: 14px; } .story-tiles .product-art svg { width: 40px; height: 40px; }
+.staff .story-tiles li { border-color: #ffffff2e; background: linear-gradient(120deg, #ffffff38, #ffffff17); color: #fff; } .staff .story-tiles li svg { padding: 11px; border-radius: 14px; background: #15803d; }
 
 /* The scene, from the sky down to the road. */
 .login-scene { --fx-rate: 1; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -61,47 +91,80 @@
 .login-link:focus-visible { outline: 3px solid #16a34a; border-radius: 6px; }
 .login-back { display: inline-flex; align-items: center; gap: 4px; justify-self: start; text-decoration: none; }
 .login-card form > .login-resend { margin: 0; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
-.code-field { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.code-field { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); --gap: 10px; gap: var(--gap); }
 .code-field input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: text; }
 .code-field span { display: grid; place-items: center; height: 60px; border: 2px solid #b9cfc0; border-radius: 14px; background: #f8fcf9; font-size: 26px; font-weight: 700; }
-.code-field input:focus ~ .next { border-color: #15803d; background: #fff; box-shadow: 0 0 0 4px #dcfce7; }
 .code-field input:disabled ~ span { opacity: .55; }
 .code-field.wrong span { border-color: #dc2626; }
-/* Enough room for one column only: the form comes first, the street stays underneath. */
+.login-card form > .MuiButton-root .MuiButton-endIcon { transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+
+/* The scene leans the other way while the sheet passes, like a view from a moving window. */
+.login-page > .login-scene { inset: 0 -60px; transition: transform 1.1s var(--slide); } .flip > .login-scene { transform: translateX(46px); }
+.login-page .login-orb { left: 50%; right: auto; } .login-page .login-balloon.one { left: 43%; top: 4%; } .login-page .login-balloon.two { left: 38%; top: 3%; }
+.login-orb, .login-balloon { transition: translate 1.2s var(--slide); } .flip .login-orb { translate: 32cqw; } .flip .login-balloon { translate: 45cqw; }
+
+/* The street already moves; flickering lights and swaying leaves on top of that only cost speed. */
+.login-scene .fx-road :is(.fx-glow, .fx-swing) { animation: none; }
+
+/* The sweep that opens the page, and the one that carries you to the next page. */
+.login-intro { display: none; }
+.curtain { position: fixed; z-index: 2000; inset: 0; overflow: hidden; }
+.curtain i, .login-intro i { position: absolute; inset: 0 -14vw; background: #86efac; } .curtain i:nth-child(2), .login-intro i:nth-child(2) { background: #16a34a; } .curtain i:nth-child(3), .login-intro i:nth-child(1) { background: #14532d; } .login-intro i:nth-child(3) { background: #86efac; }
+.curtain img { position: absolute; inset: 0; width: 190px; margin: auto; padding: 18px 22px; border-radius: 28px; background: #fff; }
+
+/* On a phone the sheet comes up from below and the street stays in a band above it. */
 @media (max-width: 900px) {
-  .login-page { --street: 160px; min-height: calc(100dvh - 176px); }
-  .login-page.staff { min-height: calc(100dvh - 65px); }
-  .login-content { grid-template-columns: minmax(0, 460px); justify-content: center; align-content: start; width: min(100% - 32px, 460px); padding: 8px 0 176px; }
-  .login-page aside { display: none; }
-  .login-friend { width: 132px; }
-  .login-card { padding: 22px 18px 20px; border-radius: 22px; }
-  .login-card form { gap: 16px; } .login-card h1 { font-size: 26px; }
-  .login-balloon.one { left: 5%; top: 2%; width: 44px; } .login-balloon.two { display: none; }
-  .login-orb { top: 0; right: 0; width: 92px; } .login-cloud { scale: .6; }
-  .code-field { gap: 7px; } .code-field span { height: 54px; font-size: 23px; border-radius: 12px; }
+  .login-page { --band: clamp(84px, 17vh, 170px); --street: calc(var(--band) * .92); min-height: calc(100dvh - 176px); background: #fff; }
+  .login-page.staff { min-height: calc(100dvh - 65px); background: #fff; }
+  .login-story { display: none; }
+  .login-page > .login-scene { bottom: auto; height: calc(var(--band) + 34px); background: linear-gradient(#8fdcf0, #fff1bf 60%, #2b2a2e 72%); } .staff > .login-scene { background: linear-gradient(#050f24, #1c6b52 60%, #2b2a2e 72%); }
+  .login-scene .fx-box { bottom: 34px; } .login-land { margin-bottom: 34px; }
+  .login-sheets { width: 100%; margin: var(--band) 0 0; } .login-sheets > * { border-radius: 30px 30px 0 0; }
+  .login-page .login-sheets > section { transform: none; }
+  .login-page .login-sheets > i:first-child { transform: translateY(-14px) scaleX(.88); } .login-page .login-sheets > i:nth-child(2) { transform: translateY(-7px) scaleX(.94); }
+  .login-card { align-content: start; padding: 50px 20px 22px; overflow: visible; box-shadow: none; }
+  .login-avatar { position: absolute; top: -44px; left: 20px; width: 84px; height: 84px; margin: 0; padding: 4px; }
+  .login-stages { position: absolute; top: 14px; right: 20px; left: 122px; margin: 0; font-size: 12px; }
+  .login-card form { gap: 15px; } .login-card h1 { font-size: 26px; }
+  .login-page .login-balloon, .login-leaf { display: none; } .login-page .login-orb { left: auto; right: 78px; top: 4px; width: 74px; } .flip .login-orb { translate: none; } .login-cloud { scale: .5; }
+  .login-page > .fx-pause, .login-page.flip > .fx-pause { top: 8px; right: 8px; bottom: auto; left: auto; width: 34px; height: 34px; transform: none; }
+  .code-field { --gap: 7px; } .code-field span { height: 54px; font-size: 23px; border-radius: 12px; } .code-glide { border-radius: 12px; }
 }
 
 /* Movement. Everything here stops for people who ask their device for less movement. */
 @media (prefers-reduced-motion: reduce) {
-  .login-scene *, .login-friend * { animation: none !important; transition: none !important; }
+  .login-page *, .login-page *::before { animation: none !important; transition: none !important; }
+  .story-slides .out { display: none; }
   .login-leaf, .login-birds { display: none; } .login-cloud.c1 { left: 20%; } .login-cloud.c2 { left: 60%; } .login-cloud.c3 { left: 78%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .login-place { animation: login-rise .8s cubic-bezier(.2, 1.3, .4, 1) .1s backwards; }
-  .login-page h2 span { animation: login-word .6s cubic-bezier(.2, 1.3, .4, 1) backwards; }
-  .login-page aside p, .login-page aside li { animation: login-in .5s ease-out .35s backwards; }
-  /* A new step (number, OTP, name) is a new form, so it glides in by itself. */
-  .login-card form { animation: login-step .35s ease-out; }
-  .login-card form > .MuiAlert-root { animation: login-drop .25s ease-out; }
-  .login-card form > .MuiButton-root { overflow: hidden; transition: transform .15s, background-color .2s, box-shadow .2s; }
-  .login-card form > .MuiButton-root:not(.Mui-disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 18px #15803d40; }
-  .login-card form > .MuiButton-root:active { transform: none; }
+  .login-intro { display: block; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+  .login-intro i { animation: sweep-out .85s var(--slide) both; } .login-intro i:nth-child(1) { z-index: 3; } .login-intro i:nth-child(2) { z-index: 2; animation-delay: .1s; } .login-intro i:nth-child(3) { z-index: 1; animation-delay: .2s; }
+  .curtain i { animation: sweep-in .5s cubic-bezier(.76, 0, .18, 1) both; } .curtain i:nth-child(2) { animation-delay: .07s; } .curtain i:nth-child(3) { animation-delay: .14s; }
+  .curtain img { animation: curtain-logo .4s cubic-bezier(.2, 1.3, .4, 1) .34s both; }
+  .curtain.open i { animation: sweep-away .6s cubic-bezier(.76, 0, .18, 1) both; } .curtain.open i:nth-child(3) { animation-delay: 0s; } .curtain.open i:nth-child(2) { animation-delay: .08s; } .curtain.open i:nth-child(1) { animation-delay: .16s; }
+  .curtain.open img { animation: curtain-logo-out .25s ease-in both; }
+
+  /* First the sheet and its layers arrive, then everything on it glides in, one after another. */
+  .login-sheets > section { animation: sheet-in 1s var(--slide) .15s backwards; } .login-sheets > i:nth-child(2) { animation: sheet-in 1.15s var(--slide) .15s backwards; } .login-sheets > i:first-child { animation: sheet-in 1.3s var(--slide) .15s backwards; }
+  .login-avatar { animation: avatar-in .7s cubic-bezier(.2, 1.4, .4, 1) .75s backwards; } .login-avatar::before { animation: fx-turn 6s linear infinite; }
+  .login-card form > * { animation: glide-in .7s cubic-bezier(.16, 1, .3, 1) .3s backwards; }
+  .login-card form > :nth-child(2) { animation-delay: .37s; } .login-card form > :nth-child(3) { animation-delay: .44s; } .login-card form > :nth-child(4) { animation-delay: .51s; } .login-card form > :nth-child(n + 5) { animation-delay: .58s; }
+  .login-card form > .MuiAlert-root { animation: login-drop .3s ease-out; }
+  .focus-glide { transition: transform .45s cubic-bezier(.3, 1.25, .5, 1), width .45s, height .3s, opacity .3s; }
+  .login-card form > .MuiButton-root { overflow: hidden; transition: background-color .2s, box-shadow .25s; }
+  .login-card form > .MuiButton-root:not(.Mui-disabled):hover { box-shadow: 0 10px 24px #15803d4d; } .login-card form > .MuiButton-root:hover .MuiButton-endIcon { transform: translateX(7px); }
   /* A shine runs over the button once it can be pressed. */
   .login-card form > .MuiButton-root:not(.Mui-disabled)::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 70px; background: linear-gradient(100deg, #fff0, #ffffff73, #fff0); animation: login-shine 2.6s ease-in-out infinite; }
 
-  .code-field span { transition: border-color .15s, box-shadow .15s; }
+  .story-slides .in .line > span { animation: line-in .85s cubic-bezier(.16, 1, .3, 1) backwards; } .story-slides .out .line > span { animation: line-out .5s cubic-bezier(.7, 0, .84, 0) forwards; }
+  .story-slides .in p { animation: text-in .7s cubic-bezier(.16, 1, .3, 1) .4s backwards; } .story-slides .out p { animation: text-out .35s ease-in forwards; }
+  .story-bars .on i { animation: bar 5s linear; }
+  .story-tiles > div { animation: tiles 32s linear infinite; will-change: transform; }
+
+  .code-field span { transition: border-color .15s; }
   .code-field span b { animation: login-pop .2s ease-out; }
-  .code-field.wrong { animation: login-shake .4s ease-in-out; }
+  .login-card form > .code-field.wrong { animation: login-shake .4s ease-in-out; }
   .code-field.checking span { animation: login-wave .7s ease-in-out infinite alternate; }
 
   .login-twinkle { animation: fx-glow 1.8s ease-in-out infinite alternate; }
@@ -123,10 +186,21 @@
   /* A wave to say hello. */
   .friend-arm.right { transform-origin: bottom; animation: friend-hello 2.4s ease-in-out .9s; }
 }
-@keyframes login-rise { from { opacity: 0; transform: translateY(70px); } }
-@keyframes login-word { from { opacity: 0; transform: translateY(34px) rotate(5deg); } }
-@keyframes login-in { from { opacity: 0; transform: translateX(-24px); } }
-@keyframes login-step { from { opacity: 0; transform: translateX(26px); } }
+@keyframes sweep-out { from { transform: skewX(-9deg); } to { transform: translateX(-118%) skewX(-9deg); } }
+@keyframes sweep-in { from { transform: translateX(118%) skewX(-9deg); } to { transform: skewX(-9deg); } }
+@keyframes sweep-away { from { transform: skewX(-9deg); } to { transform: translateX(-118%) skewX(-9deg); } }
+@keyframes curtain-logo { from { opacity: 0; transform: translateX(120px) scale(.8); } }
+@keyframes curtain-logo-out { to { opacity: 0; transform: translateX(-160px); } }
+@keyframes sheet-in { from { transform: translateX(calc(100% + 60px)); } }
+@keyframes avatar-in { from { opacity: 0; transform: translateX(60px) rotate(40deg) scale(.5); } }
+@keyframes glide-in { from { opacity: 0; transform: translateX(var(--from, 70px)); } }
+@keyframes line-in { from { transform: translateY(125%) rotate(4deg); } }
+@keyframes line-out { 99% { opacity: 1; } to { opacity: 0; transform: translateY(-125%); } }
+@keyframes text-in { from { opacity: 0; transform: translateX(50px); } }
+@keyframes text-out { to { opacity: 0; transform: translateX(-50px); } }
+@keyframes bar { from { transform: scaleX(0); } }
+@keyframes tiles { to { transform: translateX(-50%); } }
+@media (max-width: 900px) { @keyframes sheet-in { from { transform: translateY(100%); } } }
 @keyframes login-drop { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes login-shine { 0% { transform: translateX(-90px); } 55%, 100% { transform: translateX(480px); } }
 @keyframes login-pop { from { transform: scale(.3); } 70% { transform: scale(1.2); } }

@@ -1,9 +1,10 @@
+from decimal import Decimal
 from io import BytesIO
 from re import match
 from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree as ET
 
-HEADERS=('product_name','category','description','tone','sku','option_label','unit','retail_price','wholesale_price','min_qty','step','max_qty','alternate_unit','conversion_factor','conversion_denominator','aliases','hsn_code','taxability','tax_effective_from','batch_enabled','perishable','retail_price_slabs','wholesale_price_slabs')
+HEADERS=('product_name','category','description','tone','sku','option_label','unit','retail_price','wholesale_price','min_qty','step','max_qty','alternate_unit','conversion_factor','conversion_denominator','aliases','hsn_code','taxability','tax_effective_from','batch_enabled','perishable','retail_price_slabs','wholesale_price_slabs','cost_price')
 NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 REL_NS='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 PKG_REL_NS='http://schemas.openxmlformats.org/package/2006/relationships'
@@ -50,11 +51,15 @@ def product_rows(payload, headers=HEADERS, sheet_name='Products', max_rows=1000)
                     if kind=='inlineStr':value=''.join(x.text or '' for x in cell.iter(f'{{{NS}}}t'))
                     else:
                         node=cell.find(f'{{{NS}}}v');value=node.text if node is not None and node.text is not None else ''
+                        # Excel saves 325.21 as 325.20999999999998; this gives back the number that was typed.
+                        if '.' in value and len(value)>15 and kind in (None,'n'):value=f'{Decimal(repr(float(value))):f}'
                         if kind=='s' and value:value=strings[int(value)]
                     values[index]=value.strip() if isinstance(value,str) else value
                 if any(value!='' for value in values):rows.append(values)
     except BadZipFile:raise ValueError('Upload a valid .xlsx Excel workbook.')
-    if not rows or tuple(str(x).strip() for x in rows[0])!=headers:raise ValueError(f'The {sheet_name} sheet headers do not match the standard template.')
+    found=tuple(str(x).strip() for x in rows[0]) if rows else ()
+    # cost_price was added last, so files made before it still import.
+    if found!=headers and not (headers is HEADERS and found==(*headers[:-1],'')):raise ValueError(f'The {sheet_name} sheet headers do not match the standard template.')
     data=rows[1:]
     if not data:raise ValueError('Add at least one row before importing.')
     if len(data)>max_rows:raise ValueError(f'A single import supports up to {max_rows:,} rows.')

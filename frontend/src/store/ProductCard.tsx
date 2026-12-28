@@ -7,6 +7,8 @@ import { money, quantity } from "../api";
 import { useApp } from "../context";
 import type { Product, Variant } from "../types";
 import { ProductArt } from "./ProductArt";
+import { headline } from "../offerText";
+import { offersFor, useOffers } from "./useOffers";
 import { nextQuantity, nextSaving, snapQuantity, startQuantity, unitPrice } from "./quantity";
 
 export const inStock = (v: Variant) => Number(v.available_somewhere) >= Number(v.min_qty);
@@ -59,16 +61,16 @@ export function QuantityControl({ variant, name, large = false }: { variant: Var
 }
 
 export function ProductCard({ product }: { product: Product }) {
-  const { cart } = useApp();
+  const { cart } = useApp(), offers = useOffers();
   const [selected, setSelected] = useState(() => product.variants.find((v) => cart.some((x) => x.variant_id === v.id))?.id ?? firstVariant(product)?.id);
   const v = product.variants.find((x) => x.id === selected) || product.variants[0];
   if (!v) return null;
   const qty = cart.find((x) => x.variant_id === v.id)?.quantity || 0;
   const saving = nextSaving(v, qty);
-  const to = `/product/${product.id}?size=${v.id}`;
+  const to = `/product/${product.id}?size=${v.id}`, offer = offersFor(offers, product, v.id)[0];
   return (
     <article className={"item-card" + (inStock(v) ? "" : " unavailable")}>
-      <Link to={to} tabIndex={-1} aria-hidden="true" className="item-image"><ProductArt product={product} /></Link>
+      <Link to={to} tabIndex={-1} aria-hidden="true" className="item-image"><ProductArt product={product} />{offer && <span className="item-tag">{headline(offer)}</span>}</Link>
       <Link to={to} className="item-name">{product.name}</Link>
       {product.variants.length > 1 ? (
         <TextField select fullWidth size="small" className="item-size" value={v.id} onChange={(e) => setSelected(Number(e.target.value))} slotProps={{ htmlInput: { "aria-label": `Size of ${product.name}` } }}>

@@ -1,5 +1,8 @@
 """Stock transfers, suppliers and purchases."""
 from .common import *
+from .cost_prices import set_cost
+from .master_models import MasterLedger
+from .purchase_invoices import last_prices, link_products
 
 router=APIRouter()
 
@@ -47,7 +50,32 @@ def transfer_receive(ident:int,data:QuantityIn,user:User=UserDep,db:DBSession=DB
 @router.get(prefix+'/suppliers')
 def supplier_list(user:User=UserDep,db:DBSession=DB):
     require(user,('admin','manager','inventory'))
-    return [row(s) for s in db.scalars(select(Supplier).order_by(Supplier.name)).all()]
+    counts=dict(db.execute(select(SupplierProduct.supplier_id,func.count()).group_by(SupplierProduct.supplier_id)).all())
+    bought=select(Purchase.supplier_id,func.max(Purchase.created_at)).where(Purchase.received>0,Purchase.status!='cancelled').group_by(Purchase.supplier_id)
+    if user.role!='admin':bought=bought.where(Purchase.branch_id==user.branch_id)
+    last=dict(db.execute(bought).all())
+    gstins=dict(db.execute(select(MasterLedger.supplier_id,MasterLedger.gstin).where(MasterLedger.supplier_id.is_not(None))).all())
+    return [{**row(s),'gstin':gstins.get(s.id) or '','products':counts.get(s.id,0),'last_purchase':last.get(s.id)} for s in db.scalars(select(Supplier).order_by(Supplier.name)).all()]
+
+@router.get(prefix+'/suppliers/{ident}/products')
+def supplier_products(ident:int,user:User=UserDep,db:DBSession=DB):
+    require(user,('admin','manager','inventory'));get_or_404(db,Supplier,ident);paid=last_prices(db,user,ident)
+    rows=db.execute(select(Variant,Product).join(SupplierProduct,SupplierProduct.variant_id==Variant.id).join(Product,Product.id==Variant.product_id).where(SupplierProduct.supplier_id==ident).order_by(Product.name,Variant.id)).all()
+    return [{'variant_id':v.id,'name':p.name,'label':v.label,'unit':v.unit,'price':str(v.price),'available':p.active and v.active,
+        'last_price':str(paid[v.id][0]) if v.id in paid else None,'last_bought':paid[v.id][1] if v.id in paid else None} for v,p in rows]
+
+@router.post(prefix+'/suppliers/{ident}/products')
+def supplier_products_add(ident:int,data:SupplierProductsIn,user:User=UserDep,db:DBSession=DB):
+    require(user,('admin','manager'));get_or_404(db,Supplier,ident);wanted=set(data.variant_ids)
+    if len(set(db.scalars(select(Variant.id).where(Variant.id.in_(wanted))).all()))!=len(wanted):raise HTTPException(404,'A product was not found. Refresh and try again.')
+    link_products(db,ident,wanted);audit(db,user,'supplier.products_add',ident,variants=sorted(wanted))
+    return {'ok':True}
+
+@router.delete(prefix+'/suppliers/{ident}/products/{variant_id}')
+def supplier_products_remove(ident:int,variant_id:int,user:User=UserDep,db:DBSession=DB):
+    require(user,('admin','manager'))
+    db.execute(delete(SupplierProduct).where(SupplierProduct.supplier_id==ident,SupplierProduct.variant_id==variant_id));audit(db,user,'supplier.product_remove',ident,variant=variant_id)
+    return {'ok':True}
 
 @router.post(prefix+'/suppliers')
 def supplier_create(data:SupplierIn,user:User=UserDep,db:DBSession=DB):
@@ -83,21 +111,45 @@ def purchase_create(data:PurchaseIn,user:User=UserDep,db:DBSession=DB,idempotenc
     scope(user,data.branch_id,('admin','manager'));get_or_404(db,Supplier,data.supplier_id);get_or_404(db,Variant,data.variant_id)
     stock_quantity(db,data.variant_id,data.quantity)
     def apply():
-        p=Purchase(**data.model_dump());db.add(p);db.flush();audit(db,user,'purchase.create',p.id)
+        p=Purchase(**data.model_dump());db.add(p);db.flush();link_products(db,p.supplier_id,[p.variant_id]);audit(db,user,'purchase.create',p.id)
         return {'id':p.id}
     return idempotent(db,user,'purchase.create',idempotency_key,data.model_dump(mode='json'),apply)
+
+@router.post(prefix+'/purchases/order')
+def purchase_order(data:PurchaseOrderIn,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
+    """Several products from one supplier at once. Either all are ordered or none."""
+    scope(user,data.branch_id,('admin','manager'));get_or_404(db,Supplier,data.supplier_id);get_or_404(db,Branch,data.branch_id)
+    ids=[x.variant_id for x in data.items]
+    if len(set(ids))!=len(ids):raise HTTPException(422,'A product is in the order twice.')
+    for x in data.items:stock_quantity(db,x.variant_id,x.quantity)
+    def apply():
+        made=[Purchase(supplier_id=data.supplier_id,branch_id=data.branch_id,**x.model_dump()) for x in data.items];db.add_all(made);db.flush()
+        link_products(db,data.supplier_id,ids)
+        for p in made:audit(db,user,'purchase.create',p.id)
+        return {'ids':[p.id for p in made]}
+    return idempotent(db,user,'purchase.order',idempotency_key,data.model_dump(mode='json'),apply)
+
+@router.post(prefix+'/purchases/{ident}/cancel')
+def purchase_cancel(ident:int,user:User=UserDep,db:DBSession=DB):
+    p=get_or_404(db,Purchase,ident,True);scope(user,p.branch_id,('admin','manager'))
+    if p.status!='ordered' or p.received>0:raise HTTPException(409,'Only an order with nothing received yet can be cancelled.')
+    p.status='cancelled';audit(db,user,'purchase.cancel',ident)
+    return {'ok':True}
 
 @router.post(prefix+'/purchases/{ident}/receive')
 def purchase_receive(ident:int,data:PurchaseReceiveIn,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
     p=get_or_404(db,Purchase,ident,True);scope(user,p.branch_id,('admin','manager','inventory'))
     stock_quantity(db,p.variant_id,data.quantity)
     def apply():
+        if p.status=='cancelled':raise HTTPException(409,'This order was cancelled.')
         if data.quantity>p.quantity-p.received: raise HTTPException(409,'Received quantity exceeds outstanding quantity.')
         if p.received>0 and data.unit_cost!=p.unit_cost: raise HTTPException(409,'Buying price cannot change after a partial receipt. Create a separate purchase for stock at a different price.')
         p.unit_cost=money(data.unit_cost)
         s=lock_stock(db,p.branch_id,[p.variant_id])[p.variant_id];s.on_hand+=data.quantity;p.received+=data.quantity
         if p.received==p.quantity:p.status='received'
         db.add(Movement(branch_id=p.branch_id,variant_id=p.variant_id,delta=data.quantity,kind='purchase_receive',reference=f'PO-{ident}',actor_id=user.id))
+        # The latest price paid becomes the product's cost price.
+        set_cost(db,user,get_or_404(db,Variant,p.variant_id,True),p.unit_cost,f'PO-{ident}')
         audit(db,user,'purchase.receive',ident,quantity=str(data.quantity),unit_cost=str(p.unit_cost))
         return {'ok':True,'unit_cost':str(p.unit_cost)}
     return idempotent(db,user,f'purchase.receive.{ident}',idempotency_key,data.model_dump(mode='json'),apply)

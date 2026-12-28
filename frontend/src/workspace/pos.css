@@ -52,6 +52,19 @@
 .till-stepper input:focus { outline: 2px solid var(--green); }
 .till-line.wrong .till-stepper { border-color: #d05050; }
 .till-foot { flex-shrink: 0; padding: 12px 14px 14px; border-top: 1px solid var(--line); background: #fbfefc; }
+.till-offer { display: grid; gap: 4px; margin-bottom: 8px; font-size: 14px; }
+.till-offer > div[role=status] { display: grid; gap: 6px; }
+.till-offer > div[role=status] > div { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 4px 4px 12px; border-radius: 12px; line-height: 1.35; }
+.till-offer > div[role=status] > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.till-offer small { display: block; font-size: 12px; }
+.till-offer-on { background: var(--green); color: #fff; font-weight: 600; }
+.till-offer-on strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.till-offer-hint { padding-right: 12px; background: #fdf0cf; color: #5c3b00; }
+.till-offer-bad { background: #fde8e6; color: #8c1d18; }
+.till-offer-links { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.till-offer-code { display: flex; gap: 8px; margin-top: 6px; }
+@media (prefers-reduced-motion: no-preference) { .till-offer-on, .till-offer-hint, .till-offer-bad { animation: till-offer-in .35s cubic-bezier(.2, .8, .2, 1); } }
+@keyframes till-offer-in { from { opacity: 0; transform: translateX(28px); } }
 .till-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .till-total span { font-size: 14px; color: var(--ink-soft); }
 .till-total strong { font-size: 30px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }

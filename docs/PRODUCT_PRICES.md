@@ -19,6 +19,31 @@ POS uses the confirmed customer's retail/wholesale type. Online orders use retai
 pricing. Wholesale prices and slabs are private and excluded from the public
 catalogue. Original receipt prices and approved earnings are not rewritten.
 
+## Cost price
+
+Migration 0041 adds `variants.cost_price`: what the shop pays to buy one selling unit.
+It is optional, positive, at most 1,000,000 and has two decimals. Options that have
+already been received on a purchase start with the newest price paid; all others start
+as "Not set". No cost is ever estimated from a selling price.
+
+It changes in five places, each written to the activity history as `cost_price.change`:
+
+- Products, Add/Edit product and Edit prices. Requests that omit the field keep the
+  stored cost; an explicit null clears it.
+- Receiving a purchase. The latest price paid replaces the previous cost.
+- Confirming a supplier bill, see PURCHASES.md. Undoing the bill restores the earlier cost.
+- Products, Cost prices: download the `Cost prices` workbook, fill in `new_cost_price`,
+  check the preview and confirm. Empty cells are skipped. If a cost changed after the
+  preview, the whole import is refused and nothing is saved.
+- Bulk product import, for new products only. `cost_price` is the last column, and
+  files made before it was added still import.
+
+Only administrators see it. It is excluded from the public catalogue and from cashier,
+manager, inventory and customer responses. Purchases still show their own buying price
+to managers and inventory staff. A selling price below cost is shown as a loss but is
+not blocked. Past sales do not store the cost at the time of sale, so reports do not
+calculate profit from it.
+
 ## Quantity price slabs
 
 Migration 0039 adds independent `retail_price_slabs` and `wholesale_price_slabs`

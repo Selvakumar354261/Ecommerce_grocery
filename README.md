@@ -70,11 +70,13 @@ Keep customer and staff sessions in separate browser profiles or private windows
 
 ## Offers and voucher codes
 
-Administrators can create automatic offers and voucher-code discounts from
-**Workspace > Offers & vouchers**. Configure fixed/percentage discounts, eligible
-products/branches, dates, minimum spend, caps and usage limits. Eligibility and
-redemption are backend-enforced at online checkout. POS is unchanged. See
-`docs/OFFERS.md` for limits, cancellation usage policy and mobile rebuild notes.
+Administrators create offers in **Workspace > Offers**: percent off, rupees off, buy X
+get Y free, combo prices and spending steps. Each can be limited to products, groups,
+customers, branches, dates, uses, or a code, and works at the counter, online or both.
+The server picks the best offer for each bill and order. See `docs/OFFERS.md`.
+
+Purchases start from the supplier: add their products, then upload each bill (PDF, photo, Excel or CSV).
+It is read on this server and checked by a person before stock changes. See `docs/PURCHASES.md`.
 
 ## Delivery mobile app
 
