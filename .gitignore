@@ -30,3 +30,5 @@ __pycache__/
 *.dump
 playwright-report/
 /tmp/
+# Exported business data (prices, costs)
+/output/
