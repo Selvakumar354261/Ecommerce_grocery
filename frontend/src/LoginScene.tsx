@@ -118,7 +118,7 @@ export type Mood = "happy" | "sad" | "hide" | "peek" | "busy" | "calm";
 export function Shopkeeper({ mood, look }: { mood: Mood; look: number | null }) {
   const eye = look === null ? undefined : { transform: `translate(${(Math.min(1, look) * 2 - 1) * 3}px, 3px)` };
   return (
-    <svg className={"login-friend " + mood + (usePaused() ? " fx-paused" : "")} viewBox="0 0 200 116" aria-hidden="true">
+    <svg className={"login-friend " + mood + (usePaused() ? " fx-paused" : "")} viewBox="28 -14 144 144" aria-hidden="true">
       <g className="friend-body">
         <path d="M42 130Q44 92 84 88H116Q156 92 158 130Z" fill="#fbbf24" /><path d="M78 88H122V130H78Z" fill="#15803d" /><path d="M86 80H114V92Q100 102 86 92Z" fill="#7a4426" />
         <g className="friend-head">

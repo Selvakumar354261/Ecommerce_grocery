@@ -233,7 +233,7 @@ def product_selling_draft(ident:int,user=Depends(admin),db=Depends(database)):
     unit=definition['symbol'] if definition else ''
     details=item_details(db,item,base.symbol) if item and base else None
     sku='TALLY-'+hashlib.sha256(item.source_guid.encode()).hexdigest()[:24].upper() if item else 'PRD-'+str(ident)
-    return {'sku':sku,'label':base.symbol if base else '', 'unit':unit,'price':'','wholesale_price':'',
+    return {'sku':sku,'label':base.symbol if base else '', 'unit':unit,'price':'','wholesale_price':'','cost_price':None,
         'min_qty':definition['default_min_qty'] if definition else '1',
         'step':definition['default_step'] if definition else '1',
         'max_qty':definition['default_max_qty'] if definition else '100','details':details}

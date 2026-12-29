@@ -38,7 +38,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       { id: "orders", name: "Online orders", icon: <ShoppingBagOutlined /> },
       { id: "deliveries", name: "Delivery management", icon: <DeliveryDiningOutlined /> },
       { id: "customers", name: "Customers", icon: <PeopleOutline /> },
-      { id: "offers", name: "Offers & vouchers", icon: <LocalOfferOutlined /> },
+      { id: "offers", name: "Offers", icon: <LocalOfferOutlined /> },
     ],
   },
   {
@@ -71,7 +71,7 @@ const groups: { label: string; items: NavItem[] }[] = [
 ];
 
 // Temporary navigation visibility only; feature code, backend permissions and data are retained.
-const hiddenTabs = new Set(["audit", "offers", "orders", "deliveries"]);
+const hiddenTabs = new Set(["audit", "orders", "deliveries"]);
 
 /** Menu groups this user can open. Use canOpen before linking to a screen. */
 export function menuFor(user: User | null) {

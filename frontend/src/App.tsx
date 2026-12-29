@@ -21,7 +21,7 @@ function Header(){
  const {user,signOut}=useApp();
  const {pathname}=useLocation();
  return <AppBar ref={headerRef} position="sticky" color="inherit" elevation={0} className="topbar"><Container maxWidth="xl"><Toolbar disableGutters sx={{gap:2,minHeight:76}}>
-  <Link to="/" className="brand" aria-label="CHINNU home"><img src="/chinnu-logo-transparent.png" alt="CHINNU" className="brand-logo"/></Link>
+  <Link to={pathname.startsWith('/workspace')?'/workspace':'/portal/login'} className="brand" aria-label={pathname.startsWith('/workspace')?'Workspace home':'Staff sign in'}><img src="/chinnu-logo-transparent.png" alt="CHINNU" className="brand-logo"/></Link>
   <Box sx={{flex:1,minWidth:0}}>{pathname.startsWith('/workspace')&&<Box id="workspace-header-slot"/>}</Box>
   {user&&pathname!=='/portal/login'&&<Box className="header-actions">
   <Button component={Link} to="/workspace">Workspace</Button>
@@ -46,11 +46,11 @@ export default function App(){
   <Route path="/" element={<Shop loading={catalogue.isPending}/>}/>
   <Route path="/product/:id" element={<ProductPage loading={catalogue.isPending}/>}/>
   <Route path="/login" element={<Login/>}/>
-  {/* Staff login is available only at this explicitly requested URL. */}
+  {/* The shop never links here. Signing out of the workspace, or opening it signed out, leads here. */}
   <Route path="/portal/login" element={<StaffLogin/>}/>
   <Route path="/checkout" element={<Checkout/>}/>
   <Route path="/orders" element={authLoading?<Loading/>:user?.permissions.includes('orders.self')?<CustomerOrders/>:<Navigate to="/login" replace state={{returnTo:'/orders'}}/>}/>
-  <Route path="/workspace/*" element={authLoading?<Loading/>:user?.permissions.includes('workspace')?<Operations/>:<Navigate to="/" replace/>}/>
+  <Route path="/workspace/*" element={authLoading?<Loading/>:user?.permissions.includes('workspace')?<Operations/>:<Navigate to={user?'/':'/portal/login'} replace/>}/>
   <Route path="*" element={<Navigate to="/" replace/>}/>
  </Routes>
  {!/^\/(workspace|portal)(\/|$)/.test(pathname)&&<FestivalPage/>}

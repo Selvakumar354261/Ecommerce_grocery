@@ -1,0 +1,31 @@
+.profit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; font-size: 14px; }
+.profit-line.none { color: var(--ink-soft); }
+.profit { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; background: var(--green-tint); color: #14532d; font-size: 13px; }
+.profit.loss { background: #fdecea; color: #a11212; }
+
+.cost-count p { margin: 0 0 10px; }
+.cost-count strong { font-size: 30px; line-height: 1; }
+.cost-count .MuiLinearProgress-root { height: 10px; border-radius: 99px; }
+.cost-count .MuiLinearProgress-bar { border-radius: 99px; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+
+.cost-steps { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.cost-steps li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; counter-increment: step; }
+.cost-steps li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; }
+.cost-steps p { margin: 4px 0 10px; color: var(--ink-soft); }
+.cost-steps .MuiFormControlLabel-root { display: flex; margin-bottom: 6px; }
+
+.cost-rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cost-rows li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; }
+.cost-rows li + li { border-top: 1px solid var(--line); }
+.cost-rows li.loss { background: #fdf3f2; }
+.cost-rows small { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
+.cost-new { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 10px; text-align: right; }
+.cost-new b { font-size: 18px; }
+.cost-new s { color: var(--ink-soft); }
+.cost-new small { color: #a11212; flex-basis: 100%; justify-content: flex-end; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cost-steps li, .cost-rows li { animation: cost-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .cost-steps li:nth-child(2) { animation-delay: .07s; } .cost-steps li:nth-child(3) { animation-delay: .14s; }
+}
+@keyframes cost-in { from { opacity: 0; transform: translateY(12px); } }

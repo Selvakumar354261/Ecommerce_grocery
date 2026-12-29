@@ -199,3 +199,15 @@
   .customer-checkout .cart-row > div.cart-name { flex: 1 1 calc(100% - 90px); }
 }
 @media (prefers-reduced-motion: no-preference) { .item-card { transition: border-color .15s; } }
+
+/* Offers */
+.shop-offers .rail-track > a { flex: 0 0 min(400px, 86vw); color: inherit; text-decoration: none; border-radius: 18px; }
+.shop-offers .offer-ticket { height: 100%; transition: transform .25s cubic-bezier(.2, .8, .2, 1), border-color .2s; }
+.shop-offers a:hover .offer-ticket { transform: translateY(-3px); border-color: #86c79b; }
+.shop-offers small { font-size: 13px; font-weight: 600; color: #92400e; }
+.item-image { position: relative; }
+.item-tag { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 4px 9px; border-radius: 8px; background: #b45309; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.3; }
+.listing-deal { max-width: 640px; margin-top: 6px; }
+.page-offers { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+.page-offers li { padding: 11px 14px; border-radius: 12px; background: #fdf0cf; color: #5c3b00; font-size: 14px; line-height: 1.45; }
+.page-offers strong { display: block; font-size: 15px; }

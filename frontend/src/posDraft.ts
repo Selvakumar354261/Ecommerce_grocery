@@ -11,6 +11,8 @@ export type POSDraft = {
   isReferred?: boolean;
   referredByMobile?: string;
   rewardDiscount?: string;
+  voucherCode?: string;
+  skipOffer?: boolean;
   cart: { variant_id: number; quantity: number }[];
   paymentMethod: "cash" | "card" | "upi" | "split";
   amountTendered: string;
@@ -35,7 +37,7 @@ export function readPOSDraft(value: string | null): POSDraft | null {
       (c.ration_card_number == null || typeof c.ration_card_number === "string") &&
       (c.referred_by_mobile == null || typeof c.referred_by_mobile === "string")
     );
-    if (d.version !== 1 || (d.rewardDiscount !== undefined && typeof d.rewardDiscount !== "string") || (d.isReferred !== undefined && typeof d.isReferred !== "boolean") || (d.referredByMobile !== undefined && typeof d.referredByMobile !== "string") || (d.rationCardNumber !== undefined && typeof d.rationCardNumber !== "string") || (d.customerType !== undefined && !["retailer", "wholesaler"].includes(d.customerType)) || !validCustomer(d.customer) || !validCustomer(d.previousCustomer) ||
+    if (d.version !== 1 || (d.voucherCode !== undefined && typeof d.voucherCode !== "string") || (d.skipOffer !== undefined && typeof d.skipOffer !== "boolean") || (d.rewardDiscount !== undefined && typeof d.rewardDiscount !== "string") || (d.isReferred !== undefined && typeof d.isReferred !== "boolean") || (d.referredByMobile !== undefined && typeof d.referredByMobile !== "string") || (d.rationCardNumber !== undefined && typeof d.rationCardNumber !== "string") || (d.customerType !== undefined && !["retailer", "wholesaler"].includes(d.customerType)) || !validCustomer(d.customer) || !validCustomer(d.previousCustomer) ||
         !Array.isArray(d.cart) || !d.cart.every((line: { variant_id: number; quantity: number }) =>
           line && Number.isInteger(line.variant_id) && line.variant_id > 0 && typeof line.quantity === "number" && Number.isFinite(line.quantity) && line.quantity >= 0) ||
         !["cash", "card", "upi", "split"].includes(d.paymentMethod) ||

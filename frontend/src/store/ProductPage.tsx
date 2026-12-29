@@ -10,9 +10,11 @@ import { availableFirst, firstVariant, inStock, QuantityControl, sizeName } from
 import { Rail, StoreFooter } from "./Shop";
 import { categoryLink } from "./StoreHeader";
 import { unitPrice } from "./quantity";
+import { namer, sentence } from "../offerText";
+import { offersFor, useOffers } from "./useOffers";
 
 export function ProductPage({ loading }: { loading: boolean }) {
-  const { catalogue, cart } = useApp();
+  const { catalogue, cart } = useApp(), offers = useOffers();
   const id = Number(useParams().id);
   const [params, setParams] = useSearchParams();
   // Braces matter: newer browsers return a promise from scrollTo, which React rejects as a cleanup.
@@ -26,7 +28,7 @@ export function ProductPage({ loading }: { loading: boolean }) {
       </Container>
     );
   const qty = cart.find((x) => x.variant_id === v.id)?.quantity || 0;
-  const slabs = v.retail_price_slabs || [];
+  const slabs = v.retail_price_slabs || [], deals = offersFor(offers, product, v.id), names = namer(catalogue);
   return (
     <>
       <Container className="store" component="main" maxWidth="xl">
@@ -41,6 +43,7 @@ export function ProductPage({ loading }: { loading: boolean }) {
               {product.variants.map((x) => <label key={x.id} className={(x.id === v.id ? "chosen" : "") + (inStock(x) ? "" : " none")}><input type="radio" name="size" checked={x.id === v.id} onChange={() => setParams({ size: String(x.id) }, { replace: true })} /><b>{x.label}</b><span>{money(x.price)}/{x.unit}{!inStock(x) && " · Out of stock"}</span></label>)}
             </fieldset>}
             {product.variants.length === 1 && sizeName(v) && <p>{v.label}</p>}
+            {deals.length > 0 && <ul className="page-offers" aria-label="Offers">{deals.map((o) => <li key={o.id}><strong>{o.name}</strong>{sentence(o, names)}</li>)}</ul>}
             {slabs.length > 0 && <table className="price-breaks"><caption>Buy more, pay less</caption><tbody>
               {slabs.map((s) => <tr key={s.from_qty}><th scope="row">{quantity(s.from_qty)} {v.unit} or more</th><td>{money(s.price)}/{v.unit}</td></tr>)}
             </tbody></table>}

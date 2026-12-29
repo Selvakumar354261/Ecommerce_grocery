@@ -7,7 +7,8 @@ import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import { amount, money, quantity } from "../api";
-import type { Product, Variant } from "../types";
+import LocalOfferOutlined from "@mui/icons-material/LocalOfferOutlined";
+import type { OfferHint, Product, Variant } from "../types";
 import { ProductArt } from "../store/ProductArt";
 import { nextQuantity, snapQuantity } from "../store/quantity";
 import { sizeName } from "../store/ProductCard";
@@ -98,6 +99,30 @@ export function BillLine({ v, qty, left, disabled, onChange }: { v: PosVariant; 
       <IconButton size="small" disabled={disabled} aria-label={`Remove ${v.name}`} onClick={() => onChange(0)}><Close fontSize="small" /></IconButton>
       {problem && <p role="alert">{problem}</p>}
     </li>
+  );
+}
+
+/** The offer on this bill, what is missing for a better one, and a place for a code. */
+export function BillOffer({ name, saving, message, hints, code, skipped, disabled, onCode, onSkip, onAdd }: {
+  name?: string | null; saving: number; message?: string; hints: OfferHint[]; code: string; skipped: boolean; disabled: boolean; onCode: (code: string) => void; onSkip: (skip: boolean) => void; onAdd: (id: number) => void;
+}) {
+  const [typing, setTyping] = useState(false), [text, setText] = useState("");
+  function apply() { if (text.trim()) onCode(text.trim().toUpperCase()); setText(""); setTyping(false); }
+  return (
+    <div className="till-offer">
+      <div role="status">
+        {saving > 0 && <div className="till-offer-on" key={name}><LocalOfferOutlined /><span>{name}{code && <small>Code {code}</small>}</span><strong>−{money(saving)}</strong><Button size="small" color="inherit" disabled={disabled} aria-label="Remove offer" onClick={() => (code ? onCode("") : onSkip(true))}>Remove</Button></div>}
+        {message && <div className="till-offer-bad"><span>{code}: {message}</span><Button size="small" color="inherit" disabled={disabled} onClick={() => onCode("")}>Remove code</Button></div>}
+        {hints.map((h) => <div className="till-offer-hint" key={h.offer_name}><span>{h.text}</span>{h.variant_id && <Button size="small" disabled={disabled} aria-label={`Add for ${h.offer_name}`} onClick={() => onAdd(h.variant_id!)}>Add</Button>}</div>)}
+      </div>
+      {typing ? <div className="till-offer-code">
+        <TextField size="small" fullWidth autoFocus label="Offer code" value={text} autoComplete="off" onChange={(e) => setText(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } if (e.key === "Escape") setTyping(false); }} slotProps={{ htmlInput: { maxLength: 40 } }} />
+        <Button disabled={disabled || !text.trim()} onClick={apply}>Apply</Button>
+      </div> : !code && <div className="till-offer-links">
+        {skipped && <Button size="small" disabled={disabled} onClick={() => onSkip(false)}>Put the offer back</Button>}
+        <Button size="small" disabled={disabled} onClick={() => setTyping(true)}>Enter offer code</Button>
+      </div>}
+    </div>
   );
 }
 

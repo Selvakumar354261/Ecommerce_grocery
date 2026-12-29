@@ -108,7 +108,7 @@ def customer_reward_details(db,mobile,include_history=True):
 
 def validate_discount(db,mobile,subtotal,discount):
     discount=cash(discount)
-    if discount>subtotal:raise HTTPException(422,'Reward discount cannot exceed the bill subtotal.')
+    if discount>subtotal:raise HTTPException(422,'Reward discount cannot exceed the bill total.')
     if discount>max(Decimal(0),balance(db,mobile)):raise HTTPException(409,'The reward balance is insufficient. Refresh it and enter a smaller discount.')
     return discount
 
@@ -217,5 +217,9 @@ def quote(data:SaleIn,user=Depends(current_user),db=Depends(database)):
     if data.customer_type and data.customer_type!=customer.customer_type:raise HTTPException(409,'Customer type changed. Confirm the customer again.')
     checked=lines(db,data.items,customer.customer_type)
     subtotal=sum((x['line_total'] for x in checked),Decimal(0))
-    discount=validate_discount(db,customer.mobile,subtotal,data.reward_discount)
-    return {'subtotal':str(subtotal),'discount':str(discount),'total':str(subtotal-discount),'balance':str(balance(db,customer.mobile)),'remaining_balance':str(balance(db,customer.mobile)-discount),'items':[{'variant_id':x['variant_id'],'price':str(x['price']),'line_total':str(x['line_total'])} for x in checked]}
+    items=[{'variant_id':x['variant_id'],'price':str(x['price']),'line_total':str(x['line_total'])} for x in checked]
+    from .services import sale_offer
+    promotion=sale_offer(db,data,customer,checked,hints=True)
+    offer=promotion['offer'];payable=subtotal-promotion['discount']
+    discount=validate_discount(db,customer.mobile,payable,data.reward_discount)
+    return {'subtotal':str(subtotal),'offer_name':offer.name if offer else None,'offer_discount':str(promotion['discount']),'offer_message':promotion['message'],'offer_hints':promotion['hints'],'discount':str(discount),'total':str(payable-discount),'balance':str(balance(db,customer.mobile)),'remaining_balance':str(balance(db,customer.mobile)-discount),'items':items}

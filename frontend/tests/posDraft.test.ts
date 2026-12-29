@@ -47,3 +47,8 @@ test('ignores malformed or unsupported saved drafts safely', () => {
     assert.equal(readPOSDraft(input), null);
   }
 });
+test('restores an offer code and a removed offer', () => {
+  const saved = { ...draft, voucherCode: 'RICE1', skipOffer: true };
+  assert.deepEqual(readPOSDraft(JSON.stringify(saved)), saved);
+  assert.equal(readPOSDraft(JSON.stringify({ ...draft, skipOffer: 'yes' })), null);
+});

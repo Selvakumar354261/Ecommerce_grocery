@@ -1,0 +1,61 @@
+/* Today's profit beside a product */
+.margin { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 9px; border-radius: 99px; background: var(--green-soft); color: #14532d; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.margin.none { background: #eef1ef; color: var(--ink-soft); font-weight: 400; }
+.margin.loss { background: #fdecea; color: #a11212; }
+.offer-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
+
+/* The answer */
+.verdict { display: flex; align-items: center; gap: 14px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--green-soft); color: #14532d; font-size: 14px; line-height: 1.45; }
+.verdict strong { display: block; font-size: 17px; }
+.verdict > svg { flex: none; font-size: 32px; }
+.verdict.loss { background: #fdecea; color: #8f1010; }
+.verdict.unknown { background: #fdf3d9; color: #6d4300; }
+
+.profit-fixes { display: flex; flex-wrap: wrap; gap: 10px; }
+.profit-fixes small { flex-basis: 100%; font-size: 13px; color: var(--ink-soft); }
+.profit-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.profit-note a { color: var(--green); font-weight: 600; text-decoration: underline; }
+.offer-profit > .MuiButton-root { justify-self: start; }
+.offer-profit > :not(h2) { transition: opacity .2s; }
+.offer-profit[aria-busy=true] > :not(h2) { opacity: .6; }
+
+/* Combo sums */
+.profit-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0; }
+.profit-total > div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.profit-total dt { font-size: 13px; color: var(--ink-soft); }
+.profit-total dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.profit-total .left { border-color: transparent; background: var(--green-soft); color: #14532d; }
+.profit-total .left dt { color: inherit; }
+.profit-total.loss .left { background: #fdecea; color: #8f1010; }
+
+/* One product per row */
+.profit-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.profit-rows li { display: grid; align-content: start; gap: 7px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
+.profit-rows li.loss { border-color: #f0b4ae; background: #fff8f7; }
+.profit-rows li.unknown { border-style: dashed; }
+.profit-rows li > div:first-child, .profit-rows p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0; }
+.profit-rows strong { overflow-wrap: anywhere; }
+.profit-rows s { color: var(--ink-soft); }
+.profit-rows p { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.profit-rows .now strong { color: #14532d; }
+.profit-rows .loss .now strong { color: #a11212; }
+.profit-bar { position: relative; height: 10px; border-radius: 99px; background: #edf1ee; overflow: hidden; }
+.profit-bar > * { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transition: width .7s cubic-bezier(.2, .8, .2, 1), background-color .3s; }
+.profit-bar i { background: #a9d9b9; }
+.profit-bar b { background: var(--green); }
+.loss .profit-bar b { background: repeating-linear-gradient(-45deg, #c62828 0 7px, #dc5a5a 7px 14px); }
+
+.offer-bill .earns { padding: 7px 10px; border-radius: 8px; background: var(--green-tint); color: #14532d; font-weight: 700; }
+.offer-bill .earns.loss { background: #fdecea; color: #8f1010; }
+.offer-loss { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #fdecea; }
+.offer-body p.offer-loss { color: #8f1010; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .verdict > svg { animation: verdict-in .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .profit-rows li { animation: profit-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .profit-rows li:nth-child(2) { animation-delay: .04s; } .profit-rows li:nth-child(3) { animation-delay: .08s; } .profit-rows li:nth-child(n + 4) { animation-delay: .12s; }
+  .profit-total .left dd { animation: verdict-in .4s cubic-bezier(.3, 1.6, .5, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .profit-bar > * { transition: none; } }
+@keyframes verdict-in { from { transform: scale(.6); } }
+@keyframes profit-in { from { opacity: 0; transform: translateY(12px); } }

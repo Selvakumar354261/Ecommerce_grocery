@@ -15,13 +15,15 @@ For writes that create financial or stock effects, send a unique `Idempotency-Ke
 | Orders | GET /orders, GET /orders/{id}, POST /orders/{id}/transition, POST /orders/{id}/payment |
 | Stock | GET /inventory?branch_id=, GET /movements?branch_id=, POST /inventory/change |
 | POS | POST /sales, GET /sales?branch_id=, POST /sales/{id}/returns |
+| Offers | GET /offers (public, running), GET/POST /admin/offers, PUT /admin/offers/{id}, POST /admin/offers/example, POST /admin/offers/profit (margins left by a draft), GET /admin/offers/margins, GET /admin/offers/slow-products?days=&branch_id=, GET /admin/offers/{id}/customers. POST /sales and /pos/rewards/quote accept voucher_code and skip_offer; a sale with an offer must send expected_offer_discount |
 | Festive animations | GET /festival (public, today's festival or null), GET /admin/festivals, PUT /admin/festivals/{id} (admin) |
 | Shifts | GET /shifts?branch_id=, POST /shifts/open, POST /shifts/{id}/close, POST /shifts/{id}/approve-close (branch manager or admin) |
 | Counts | GET /stock-counts?branch_id=, POST /stock-counts, POST /stock-counts/{id}/approve or /reject |
 | Transfers | GET /transfers, POST /transfers, POST /transfers/{id}/receive |
-| Purchasing | GET/POST /suppliers, GET/POST /purchases, POST /purchases/{id}/receive |
-| Administration | POST /admin/products, POST /admin/products/{id}/archive, PATCH /admin/variants/{id}/price, POST /admin/branches, PUT /admin/branches/{id}, GET/POST /admin/users, POST /admin/users/{id}/toggle |
-| Reporting | GET /dashboard?branch_id=, GET /reports/sales.csv?branch_id=, GET /admin/audit |
+| Purchasing | GET/POST /suppliers, GET/POST /suppliers/{id}/products, DELETE /suppliers/{id}/products/{variant_id}, GET/POST /purchases, POST /purchases/order, POST /purchases/{id}/receive, POST /purchases/{id}/cancel |
+| Supplier bills | POST /purchase-invoices/upload?branch_id=&filename=&supplier_id=, GET /purchase-invoices, GET /purchase-invoices/products, GET/DELETE /purchase-invoices/{id}, GET /purchase-invoices/{id}/file, GET /purchase-invoices/{id}/lines/{line}/fill?variant_id=, POST /purchase-invoices/{id}/confirm, POST /purchase-invoices/{id}/undo |
+| Administration | POST /admin/products, POST /admin/products/{id}/archive, PATCH /admin/variants/{id}/price, GET /admin/cost-prices, GET /admin/cost-prices/template?missing=, POST /admin/cost-prices/preview, POST /admin/cost-prices/import, POST /admin/branches, PUT /admin/branches/{id}, GET/POST /admin/users, POST /admin/users/{id}/toggle |
+| Reporting | GET /admin/products/export?category=&search= (Excel in the bulk import format), GET /dashboard?branch_id=, GET /reports/sales.csv?branch_id=, GET /admin/audit |
 | Readiness | GET /health |
 
 Every catalogue product has an immutable numeric database ID and a formatted public ID such as `PRD-000001`. Every selling variant also has its own unique SKU/barcode.

@@ -47,7 +47,7 @@ def test_automatic_best_discount_snapshot_and_retry_are_backend_owned():
         assert saved.discount==Decimal('20') and saved.offer_name=='Rice offer'
         assert db.scalar(select(func.count()).select_from(OfferRedemption))==1
         assert db.scalar(select(OrderItem.line_total).where(OrderItem.order_id==saved.id))==Decimal('156')
-    updated={k:v for k,v in first.items() if k not in ('id','uses','state')};updated.update(active=False,value='40')
+    updated={k:v for k,v in first.items() if k not in ('id','uses','saved','state','losing')};updated.update(active=False,value='40')
     assert admin.put(f"/api/v1/admin/offers/{first['id']}",json=updated).status_code==200
     assert shopper.get(f"/api/v1/orders/{placed.json()['id']}").json()['discount']=='20.00'
 

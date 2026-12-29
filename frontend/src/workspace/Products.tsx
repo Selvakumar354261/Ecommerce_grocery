@@ -10,13 +10,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, money, post, upload } from "../api";
 import { useApp } from "../context";
 import type { Product } from "../types";
+import { badCost } from "../profit";
 import { useConfirmDialog } from "../ConfirmDialog";
 import { ProductAdditionalFields, emptyProductExtra } from "../AdditionalFields";
 import type { ProductExtra } from "../AdditionalFields";
 import { DataTable, Heading } from "./shared";
+import { CostPrices, ProfitLine } from "./CostPrices";
 
 
-function ProductBulkActions() {
+function ProductBulkActions({ filters }: { filters: string }) {
   const { notify } = useApp(),
     qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -43,18 +45,28 @@ function ProductBulkActions() {
   return (
     <>
       {confirmation.confirmationDialog}
+      <CostPrices />
       <Button onClick={()=>setImportHelp(true)}>Import instructions</Button>
       <Dialog open={importHelp} onClose={()=>setImportHelp(false)} fullWidth maxWidth="sm"><DialogTitle>Product import setup</DialogTitle><DialogContent><Stack spacing={2} sx={{pt:1}}>
-        <Alert severity="info">Use the latest template. Older templates are not compatible.</Alert>
+        <Alert severity="info">Use the latest template. Files made before cost price was added still work.</Alert>
         <Typography>Fill the Products sheet with product name, stock group (category), packaging colour (tone), unique SKU, option label, exact selling unit, retail and wholesale prices, and minimum / increment / maximum quantities.</Typography>
-        <Typography>Optional columns support alternate units and conversion, aliases, HSN, tax classification and effective date, batch tracking and perishable products.</Typography>
+        <Typography>cost_price is optional: what you pay to buy one unit. To add cost prices to products you already have, use the Cost prices button instead.</Typography>
+        <Typography>Other optional columns support alternate units and conversion, aliases, HSN, tax classification and effective date, batch tracking and perishable products.</Typography>
         <Typography>The Instructions and Units sheets explain the fields and available unit symbols. Repeat product details for multiple selling options. Import creates new products with zero stock; use Inventory to receive stock.</Typography>
+        <Typography>Bulk export uses these same columns. Import reads only its Products sheet; products that still need a price or unit are listed on the Needs setup sheet. Products and SKUs that already exist are not updated by an import.</Typography>
       </Stack></DialogContent><DialogActions><Button onClick={()=>setImportHelp(false)}>Close</Button></DialogActions></Dialog>
       <Button
         href="/api/v1/admin/products/import-template"
         startIcon={<DownloadOutlined />}
       >
         Download Excel template
+      </Button>
+      <Button
+        variant="outlined"
+        href={"/api/v1/admin/products/export?" + filters}
+        startIcon={<DownloadOutlined />}
+      >
+        Bulk export Excel
       </Button>
       <Button
         component="label"
@@ -86,6 +98,7 @@ type DraftVariant = {
   unit: string;
   price: string;
   wholesale_price: string;
+  cost_price: string;
   retail_price_slabs?: PriceSlab[];
   wholesale_price_slabs?: PriceSlab[];
   min_qty: string;
@@ -99,6 +112,7 @@ const newVariant = (): DraftVariant => ({
   unit: "bag",
   price: "",
   wholesale_price: "",
+  cost_price: "",
   min_qty: "1",
   step: "1",
   max_qty: "100",
@@ -110,7 +124,8 @@ export function Products() {
   const [selectedGroup,setSelectedGroup]=useState<string|null>(null);
   const [productSearch,setProductSearch]=useState('');
   const stockGroups=useQuery({queryKey:['admin-product-groups'],queryFn:()=>api<{name:string;product_count:number}[]>('/admin/product-groups')});
-  const productRecords=usePagedList<Product>({queryKey:['admin-products',selectedGroup,productSearch],enabled:selectedGroup!==null,url:`/admin/products?${new URLSearchParams({...(selectedGroup?{category:selectedGroup}:{}),search:productSearch.trim()})}`});
+  const productFilters=new URLSearchParams({...(selectedGroup?{category:selectedGroup}:{}),search:productSearch.trim()}).toString();
+  const productRecords=usePagedList<Product>({queryKey:['admin-products',selectedGroup,productSearch],enabled:selectedGroup!==null,url:`/admin/products?${productFilters}`});
   const catalogue=productRecords.data||[];
   const categories = useQuery({
     queryKey: ["product-categories"],
@@ -130,7 +145,8 @@ export function Products() {
       name: string;
     } | null>(null),
     [price, setPrice] = useState(""),
-    [wholesalePrice,setWholesalePrice]=useState("");
+    [wholesalePrice,setWholesalePrice]=useState(""),
+    [costPrice,setCostPrice]=useState("");
   const confirmation = useConfirmDialog();
   function update(i: number, k: keyof DraftVariant, value: string) {
     setVariants((current) =>
@@ -142,15 +158,15 @@ export function Products() {
     try {
       const details=await api<Record<string,ProductExtra|null>>(`/admin/products/${p.id}/details`);
       setEditingProduct(p);setName(p.name);setCategory(p.category);setDescription(p.description);setTone(p.tone);
-      const options=p.variants.length?p.variants.map(v=>({...v,wholesale_price:v.wholesale_price||'',details:details[String(v.id)]||emptyProductExtra()})):
-        [await api<DraftVariant>(`/admin/products/${p.id}/selling-draft`)];
+      const options=p.variants.length?p.variants.map(v=>({...v,wholesale_price:v.wholesale_price||'',cost_price:v.cost_price||'',details:details[String(v.id)]||emptyProductExtra()})):
+        [{...await api<DraftVariant>(`/admin/products/${p.id}/selling-draft`),cost_price:''}];
       setVariants(options);setOpen(true);
     }catch(err){notify((err as Error).message);}finally{setBusy(false);}
   }
   async function create() {
     setBusy(true);
     try {
-      const savedVariants=variants.map(v=>({...v,details:v.details?{...v.details,base_unit:undefined,unit_decimal_places:undefined}:v.details}));
+      const savedVariants=variants.map(v=>({...v,cost_price:v.cost_price.trim()||null,details:v.details?{...v.details,base_unit:undefined,unit_decimal_places:undefined}:v.details}));
       if (editingProduct) await api(`/admin/products/${editingProduct.id}`, {
         method: "PUT",
         body: JSON.stringify({name, category, description, tone, variants:savedVariants}),
@@ -180,11 +196,11 @@ export function Products() {
     try {
       await api(`/admin/variants/${priceTarget.id}/price`, {
         method: "PATCH",
-        body: JSON.stringify({ price,wholesale_price:wholesalePrice }),
+        body: JSON.stringify({ price,wholesale_price:wholesalePrice,cost_price:costPrice.trim()||null }),
       });
       setPriceTarget(null);
       await qc.invalidateQueries();
-      notify("Retail and wholesale prices updated for all branches.");
+      notify("Prices updated for all branches.");
     } catch (err) {
       notify((err as Error).message);
     } finally {
@@ -213,7 +229,7 @@ export function Products() {
         subtitle="Choose a stock group first, then manage the individual products inside it."
         action={
           <Stack direction={{xs:'column',sm:'row'}} spacing={1} useFlexGap flexWrap="wrap">
-          <ProductBulkActions />
+          <ProductBulkActions filters={productFilters} />
           <Button
             variant="contained"
             startIcon={<Add />}
@@ -281,6 +297,7 @@ export function Products() {
                     <Box>
                       <Typography variant="body2">{v.label} · Retail: {money(v.price)}/{v.unit}</Typography>
                       <Typography variant="body2" color="text.secondary">Wholesale: {v.wholesale_price?`${money(v.wholesale_price)}/${v.unit}`:'Not set'}</Typography>
+                      <ProfitLine {...v} />
                     </Box>
                     <Button
                       size="small"
@@ -291,6 +308,7 @@ export function Products() {
                         });
                         setPrice(v.price);
                         setWholesalePrice(v.wholesale_price||'');
+                        setCostPrice(v.cost_price||'');
                       }}
                     >
                       Edit prices
@@ -436,6 +454,10 @@ export function Products() {
                     />
                     <TextField fullWidth required type="number" label="Wholesale price per unit" value={v.wholesale_price} onChange={e=>update(i,'wholesale_price',e.target.value)} inputProps={{min:.01,max:1000000,step:.01}}/>
                   </Stack>
+                  <Stack direction={{xs:'column',sm:'row'}} spacing={2} alignItems={{sm:'center'}}>
+                    <TextField type="number" label="Cost price per unit (optional)" value={v.cost_price} onChange={e=>update(i,'cost_price',e.target.value)} inputProps={{min:.01,max:1000000,step:.01}} helperText="What you pay to buy one unit. Only admins see it." sx={{flex:1}}/>
+                    <Box sx={{flex:1}}><ProfitLine {...v} /></Box>
+                  </Stack>
                   <QuantityPriceSlabs title="Retail quantity prices (optional)" unit={v.unit} value={v.retail_price_slabs||[]} onChange={rows=>setVariants(current=>current.map((entry,index)=>index===i?{...entry,retail_price_slabs:rows}:entry))}/>
                   <QuantityPriceSlabs title="Wholesale quantity prices (optional)" unit={v.unit} value={v.wholesale_price_slabs||[]} onChange={rows=>setVariants(current=>current.map((entry,index)=>index===i?{...entry,wholesale_price_slabs:rows}:entry))}/>
                   <Stack direction="row" spacing={2}>
@@ -487,7 +509,7 @@ export function Products() {
               name.length < 2 ||
               category.trim().length < 2 ||
               variants.length===0 ||
-              variants.some((v) => !v.sku || !v.label || !v.unit || !v.price.trim() || !Number.isFinite(Number(v.price)) || Number(v.price) <= 0 || !v.wholesale_price.trim() || !Number.isFinite(Number(v.wholesale_price)) || Number(v.wholesale_price)<=0)
+              variants.some((v) => !v.sku || !v.label || !v.unit || !v.price.trim() || !Number.isFinite(Number(v.price)) || Number(v.price) <= 0 || !v.wholesale_price.trim() || !Number.isFinite(Number(v.wholesale_price)) || Number(v.wholesale_price)<=0 || badCost(v.cost_price))
             }
             onClick={() => void create()}
           >
@@ -496,7 +518,7 @@ export function Products() {
         </DialogActions>
       </Dialog>
       <Dialog open={!!priceTarget} onClose={() => setPriceTarget(null)}>
-        <DialogTitle>Update retail &amp; wholesale prices</DialogTitle>
+        <DialogTitle>Edit prices</DialogTitle>
         <DialogContent>
           <Typography sx={{ mb: 2 }}>{priceTarget?.name}</Typography>
           <TextField
@@ -509,6 +531,8 @@ export function Products() {
             inputProps={{ min: 0.01, step: 0.01 }}
           />
           <TextField fullWidth required type="number" label="Wholesale price per unit" value={wholesalePrice} onChange={e=>setWholesalePrice(e.target.value)} inputProps={{min:.01,max:1000000,step:.01}} sx={{mt:2}}/>
+          <TextField fullWidth type="number" label="Cost price per unit (optional)" value={costPrice} onChange={e=>setCostPrice(e.target.value)} inputProps={{min:.01,max:1000000,step:.01}} helperText="What you pay to buy one unit. Only admins see it. Receiving a purchase updates it." sx={{mt:2,mb:1}}/>
+          <ProfitLine price={price} wholesale_price={wholesalePrice} cost_price={costPrice} />
           <Typography variant="caption" display="block" sx={{ mt: 2 }}>
             Existing orders and receipts retain their original prices.
           </Typography>
@@ -517,7 +541,7 @@ export function Products() {
           <Button onClick={() => setPriceTarget(null)}>Cancel</Button>
           <Button
             variant="contained"
-            disabled={busy || !price.trim() || !wholesalePrice.trim() || !Number.isFinite(Number(price)) || !Number.isFinite(Number(wholesalePrice)) || Number(price) <= 0 || Number(wholesalePrice)<=0}
+            disabled={busy || !price.trim() || !wholesalePrice.trim() || !Number.isFinite(Number(price)) || !Number.isFinite(Number(wholesalePrice)) || Number(price) <= 0 || Number(wholesalePrice)<=0 || badCost(costPrice)}
             onClick={() => void updatePrice()}
           >
             Update all branches

@@ -34,14 +34,16 @@ export function Receipt({
                   <br />
                   <small>
                     {quantity(i.quantity)} {i.unit} × {money(i.price)}
-                    {Number(i.reward_discount || 0)>0 && <> · reward discount {money(i.reward_discount || 0)} included</>}
                   </small>
                 </span>
-                <strong>{money(i.line_total)}</strong>
+                {/* Saved item amounts are after discounts; the bill shows the shelf amount and takes discounts off below. */}
+                <strong>{money(Number(i.line_total) + Number(i.offer_discount || 0) + Number(i.reward_discount || 0))}</strong>
               </div>
             ))}
             <Divider sx={{ my: 2 }} />
-            {Number(receipt.reward_discount || 0)>0 && <><div className="total-line"><span>Subtotal before rewards</span><strong>{money(receipt.subtotal || receipt.total)}</strong></div><div className="total-line"><span>Reward discount (included in item amounts)</span><strong>−{money(receipt.reward_discount || 0)}</strong></div></>}
+            {Number(receipt.offer_discount || 0) + Number(receipt.reward_discount || 0) > 0 && <div className="total-line"><span>Subtotal</span><strong>{money(receipt.subtotal || receipt.total)}</strong></div>}
+            {Number(receipt.offer_discount || 0) > 0 && <div className="total-line"><span>Offer: {receipt.offer_name}{receipt.voucher_code && ` (${receipt.voucher_code})`}</span><strong>−{money(receipt.offer_discount || 0)}</strong></div>}
+            {Number(receipt.reward_discount || 0) > 0 && <div className="total-line"><span>Reward discount</span><strong>−{money(receipt.reward_discount || 0)}</strong></div>}
             <div className="total-line">
               <strong>
                 Amount paid · {Number(receipt.total)===0 ? "REWARDS" : receipt.payment_method.toUpperCase()}
