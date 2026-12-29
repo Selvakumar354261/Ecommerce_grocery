@@ -17,6 +17,7 @@ import PeopleOutline from "@mui/icons-material/PeopleOutline";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
+import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import CelebrationOutlined from "@mui/icons-material/CelebrationOutlined";
 import type { User } from "../types";
 
@@ -62,6 +63,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Business",
     items: [
+      { id: "expenses", name: "Expenses", icon: <AccountBalanceWalletOutlined /> },
       { id: "branches", name: "Branches", icon: <StorefrontOutlined /> },
       { id: "festivals", name: "Festive animations", icon: <CelebrationOutlined /> },
       { id: "settings", name: "Settings", icon: <SettingsOutlined /> },

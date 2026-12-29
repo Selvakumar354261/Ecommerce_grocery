@@ -78,6 +78,8 @@ The server picks the best offer for each bill and order. See `docs/OFFERS.md`.
 Purchases start from the supplier: add their products, then upload each bill (PDF, photo, Excel or CSV).
 It is read on this server and checked by a person before stock changes. See `docs/PURCHASES.md`.
 
+Rent, power, fuel, wages and other running costs are kept in **Workspace > Expenses**. See `docs/EXPENSES.md`.
+
 ## Delivery mobile app
 
 The `delivery-mobile-flutter` project supports Android and iOS from one Flutter codebase. Create a staff account with the **Delivery** role, move a delivery order to **Ready**, and assign that delivery person from **Online orders**. The app supports assigned jobs, calling the customer, Google Maps directions, trip start, cash collection, customer OTP completion, GPS reporting to authorised staff, and unsuccessful-delivery reasons.

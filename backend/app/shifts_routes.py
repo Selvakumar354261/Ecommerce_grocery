@@ -1,5 +1,6 @@
 """Cashier shifts and stock counts."""
 from .common import *
+from .expenses import shift_totals, till_expenses
 
 router=APIRouter()
 
@@ -18,10 +19,10 @@ def shifts(branch_id:int|None=None,user:User=UserDep,db:DBSession=DB,paging:Page
     if user.role=='cashier':q=q.where(Shift.actor_id==user.id)
     result=[]
     for s in db.scalars(paging.query(db,q.order_by(Shift.id.desc()),100)).all():
-        totals={method:db.scalar(select(func.coalesce(func.sum(SalePayment.amount),0)).join(Sale,Sale.id==SalePayment.sale_id).where(Sale.shift_id==s.id,SalePayment.method==method))+db.scalar(select(func.coalesce(func.sum(ReturnExchange.amount_due-ReturnExchange.refund_due),0)).where(ReturnExchange.shift_id==s.id,ReturnExchange.settlement_method==method)) for method in ('cash','card','upi')}
+        totals=shift_totals(db,s)
         cashier=db.get(User,s.actor_id).name
         system=f"{s.system_info or 'System not recorded'} · IP {s.client_ip or 'not recorded'}"
-        result.append({**row(s),'branch_name':db.get(Branch,s.branch_id).name,'cashier':f'{cashier} — {system}','current_expected':format(money(s.opening_cash+totals['cash']),'.2f'),'current_expected_card':format(money(totals['card']),'.2f'),'current_expected_upi':format(money(totals['upi']),'.2f')})
+        result.append({**row(s),'branch_name':db.get(Branch,s.branch_id).name,'cashier':f'{cashier} — {system}','till_expenses':format(money(till_expenses(db,s.id)),'.2f'),'current_expected':format(money(s.opening_cash+totals['cash']),'.2f'),'current_expected_card':format(money(totals['card']),'.2f'),'current_expected_upi':format(money(totals['upi']),'.2f')})
     return paging.result(result)
 
 @router.post(prefix+'/shifts/open')
@@ -43,7 +44,7 @@ def shift_close(ident:int,data:ShiftCloseIn,user:User=UserDep,db:DBSession=DB,id
     if s.actor_id!=user.id:raise HTTPException(403,'Only your own shift can be submitted for closure.')
     def apply():
         if s.closure_status!='open':raise HTTPException(409,'This shift has already been submitted for closure.')
-        totals={method:db.scalar(select(func.coalesce(func.sum(SalePayment.amount),0)).join(Sale,Sale.id==SalePayment.sale_id).where(Sale.shift_id==s.id,SalePayment.method==method))+db.scalar(select(func.coalesce(func.sum(ReturnExchange.amount_due-ReturnExchange.refund_due),0)).where(ReturnExchange.shift_id==s.id,ReturnExchange.settlement_method==method)) for method in ('cash','card','upi')}
+        totals=shift_totals(db,s)
         s.expected_cash=s.opening_cash+totals['cash'];s.counted_cash=data.cash;s.variance=data.cash-s.expected_cash
         s.expected_card=totals['card'];s.counted_card=data.card;s.card_variance=data.card-s.expected_card
         s.expected_upi=totals['upi'];s.counted_upi=data.upi;s.upi_variance=data.upi-s.expected_upi

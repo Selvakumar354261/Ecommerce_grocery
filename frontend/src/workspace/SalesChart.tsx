@@ -17,13 +17,16 @@ function ticksFor(max: number) {
   return Array.from({ length: count + 1 }, (_, i) => i * step);
 }
 
-const titles = { day: "Daily sales", week: "Weekly sales", month: "Monthly sales" };
+const spent = { day: "Day by day", week: "Week by week", month: "Month by month" };
+const sold = { day: "Daily sales", week: "Weekly sales", month: "Monthly sales" };
 
-export function SalesChart({ trend }: { trend: Dashboard["trend"] }) {
+/** Sales by default; with `one`, a single amount per day (kept in `pos`), used for expenses. */
+export function SalesChart({ trend, one = false }: { trend: Dashboard["trend"]; one?: boolean }) {
   const [active, setActive] = useState<number | null>(null),
     [table, setTable] = useState(false);
   const focused = useRef<number | null>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
+  const titles = one ? spent : sold;
   const { unit, bars: rows } = groupTrend(trend);
   const ticks = ticksFor(Math.max(0, ...rows.map((r) => r.total)));
   const top = ticks[ticks.length - 1];
@@ -45,20 +48,20 @@ export function SalesChart({ trend }: { trend: Dashboard["trend"] }) {
       <div className="panel-head">
         <div>
           <Typography variant="h6" component="h2">{titles[unit]}</Typography>
-          <p>In-store bills and completed online orders{trend.length > 0 && `, ${showRange({ start: trend[0].day, end: trend[trend.length - 1].day })}`}</p>
+          <p>{one ? "Money spent" : "In-store bills and completed online orders"}{trend.length > 0 && `, ${showRange({ start: trend[0].day, end: trend[trend.length - 1].day })}`}</p>
         </div>
         <Button size="small" onClick={() => setTable(!table)} aria-pressed={table}>{table ? "Show chart" : "Show table"}</Button>
       </div>
       {table ? (
         <div className="chart-table">
           <Table size="small">
-            <TableHead><TableRow><TableCell>{unit === "day" ? "Day" : "Dates"}</TableCell><TableCell align="right">In-store</TableCell><TableCell align="right">Online</TableCell><TableCell align="right">Total</TableCell></TableRow></TableHead>
-            <TableBody>{[...rows].reverse().map((r) => <TableRow key={r.start}><TableCell>{unit === "day" ? showDay(r.start, { weekday: "short", day: "numeric", month: "short" }) : showRange(r)}</TableCell><TableCell align="right">{money(r.pos)}</TableCell><TableCell align="right">{money(r.online)}</TableCell><TableCell align="right"><strong>{money(r.total)}</strong></TableCell></TableRow>)}</TableBody>
+            <TableHead><TableRow><TableCell>{unit === "day" ? "Day" : "Dates"}</TableCell>{!one && <><TableCell align="right">In-store</TableCell><TableCell align="right">Online</TableCell></>}<TableCell align="right">Total</TableCell></TableRow></TableHead>
+            <TableBody>{[...rows].reverse().map((r) => <TableRow key={r.start}><TableCell>{unit === "day" ? showDay(r.start, { weekday: "short", day: "numeric", month: "short" }) : showRange(r)}</TableCell>{!one && <><TableCell align="right">{money(r.pos)}</TableCell><TableCell align="right">{money(r.online)}</TableCell></>}<TableCell align="right"><strong>{money(r.total)}</strong></TableCell></TableRow>)}</TableBody>
           </Table>
         </div>
       ) : (
         <>
-          <div className="chart-legend"><span><i className="key-pos" />In-store</span><span><i className="key-online" />Online</span></div>
+          {!one && <div className="chart-legend"><span><i className="key-pos" />In-store</span><span><i className="key-online" />Online</span></div>}
           <div className="plot" style={{ height: HEIGHT + 52 }}>
             {ticks.map((t) => <div key={t} className="plot-line" style={{ bottom: 28 + height(t) }}><span>{compact(t)}</span></div>)}
             <div className="plot-columns" role="group" aria-label={`${titles[unit]}. Use the left and right arrow keys to move between bars.`} onMouseLeave={() => setActive(focused.current)}>
@@ -69,7 +72,7 @@ export function SalesChart({ trend }: { trend: Dashboard["trend"] }) {
                   className={"plot-column" + (active === i ? " active" : "")}
                   role="img"
                   tabIndex={i === (active ?? rows.length - 1) ? 0 : -1}
-                  aria-label={`${full(r)}: total ${money(r.total)}, in-store ${money(r.pos)}, online ${money(r.online)}`}
+                  aria-label={`${full(r)}: total ${money(r.total)}${one ? "" : `, in-store ${money(r.pos)}, online ${money(r.online)}`}`}
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => { focused.current = i; setActive(i); }}
                   onBlur={() => { focused.current = null; setActive(null); }}
@@ -85,8 +88,8 @@ export function SalesChart({ trend }: { trend: Dashboard["trend"] }) {
                 <div className="plot-tip" aria-hidden="true" style={{ bottom: Math.min(height(current.total) + 38, HEIGHT - 50), ...(active < rows.length / 2 ? { left: `calc(${((active + 1) / rows.length) * 100}% + 4px)` } : { right: `calc(${((rows.length - active) / rows.length) * 100}% + 4px)` }) }}>
                   <strong>{money(current.total)}</strong>
                   <span>{full(current)}</span>
-                  <div><i className="key-pos" /><b>{money(current.pos)}</b> In-store</div>
-                  <div><i className="key-online" /><b>{money(current.online)}</b> Online</div>
+                  {!one && <><div><i className="key-pos" /><b>{money(current.pos)}</b> In-store</div>
+                  <div><i className="key-online" /><b>{money(current.online)}</b> Online</div></>}
                 </div>
               )}
             </div>

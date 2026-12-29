@@ -24,7 +24,7 @@ ROLE_ACCESS['admin']['permissions'].append('vehicles.manage')
 ROLE_ACCESS['admin']['workspace_pages'].insert(1,'vehicles')
 for salary_role in ('admin','manager'):
     ROLE_ACCESS[salary_role]['permissions'].extend(['salary.view','salary.approve'])
-    ROLE_ACCESS[salary_role]['workspace_pages'].append('salaries')
+    ROLE_ACCESS[salary_role]['workspace_pages'].extend(['salaries','expenses'])
 ROLE_ACCESS['admin']['permissions'].append('salary.configure')
 
 def login_roles():

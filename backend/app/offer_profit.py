@@ -11,8 +11,9 @@ from decimal import Decimal, ROUND_CEILING, ROUND_DOWN
 from sqlalchemy import select
 
 from .models import POSCustomer, Product, Variant
-from .offers import MEASURED, PAISA, ZERO, cash, fits, has_gift, in_scope, is_gift, option_name
+from .offers import PAISA, ZERO, cash, fits, has_gift, in_scope, is_gift, option_name
 from .services import pos_price
+from .units import mix_group
 
 LABEL={'retailer':'Retail','wholesaler':'Wholesale'}
 SHOWN=60
@@ -30,7 +31,7 @@ def goods(db):
     """Everything on sale, once per customer kind and quantity price."""
     result=[]
     for v,p in db.execute(select(Variant,Product).join(Product,Product.id==Variant.product_id).where(Variant.active==True,Product.active==True,Variant.price>0).order_by(Variant.id)):
-        line={'variant_id':v.id,'product_id':p.id,'category':p.category,'unit':v.unit}
+        line={'variant_id':v.id,'product_id':p.id,'category':p.category,'unit':v.unit,'step':v.step}
         for customer,base,slabs in (('retailer',v.price,v.retail_price_slabs),('wholesaler',v.wholesale_price,v.wholesale_price_slabs)):
             if not base:continue
             starts={v.min_qty,*(v.min_qty+ceil(max(ZERO,Decimal(str(s['from_qty']))-v.min_qty),v.step) for s in slabs or [])}
@@ -78,7 +79,7 @@ def buy_get_bills(offer,here,scoped):
     elif rules.get('mix'):
         # The cheapest is free, so beside each product stands the least profitable one that costs at least as much.
         # Going from the dearest down, equal prices count together, so one pass finds that product for every price.
-        cheapest={};group=lambda g:g.line['unit'] if g.line['unit'] in MEASURED else 'pieces'
+        cheapest={};group=lambda g:mix_group(g.line['unit'],g.line['step'])
         for good in sorted(scoped,key=lambda g:(-g.price,g.price-g.cost)):
             paid=cheapest.get(group(good))
             if paid is None or good.price-good.cost<paid.price-paid.cost:paid=cheapest[group(good)]=good

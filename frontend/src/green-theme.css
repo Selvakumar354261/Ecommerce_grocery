@@ -108,7 +108,7 @@ html, body { background: var(--page); color: var(--ink); }
 /* Dashboard */
 .dashboard { transition: opacity .15s; }
 .dashboard-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.workspace .metric-grid { gap: 16px; margin-bottom: 16px; }
+.workspace .metric-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .workspace .metric { padding: 20px !important; border-radius: 14px !important; box-shadow: none; }
 .workspace .metric span { font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; }
 .workspace .metric strong { font-size: clamp(24px, 2.2vw, 32px); letter-spacing: -.5px; }
@@ -202,7 +202,7 @@ html, body { background: var(--page); color: var(--ink); }
   .workspace .metric strong { font-size: 21px; }
   .workspace .metric-0 { grid-column: 1 / -1; }
   .workspace .metric-0 strong { font-size: 30px; }
-  .workspace .metric:nth-child(2) { grid-column: 1 / -1; }
+
   .quick-actions { grid-template-columns: 1fr 1fr; gap: 10px; }
   .workspace .dashboard-grid > .panel { padding: 16px; }
   .plot-columns { left: 50px; }

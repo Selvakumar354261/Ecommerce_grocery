@@ -90,6 +90,8 @@ conventions and quantity/value interpretation before creating operational record
 
 ### Units-only initial load
 
+Revision 0044 gives every installation the 16 standard units, so products can be imported without Tally; units that exist are not changed.
+
 `python -m app.import_units /reference/Master.xml` previews unit definitions only.
 Add `--apply` to insert missing units under the automatically managed CHINNU
 profile. The source must be mounted read-only. Repeated definitions are checked
@@ -99,10 +101,22 @@ is retained in source metadata; CHINNU kg precision remains three decimal places
 to preserve existing quantity behaviour. Operational stock conversion remains
 separate from selecting a selling unit.
 
+### Units the shop adds
+
+Administrators add units in Settings > Units, or with "Add a new unit" in a product's
+unit picker. They are `master_units` rows of the CHINNU profile with
+`source_attributes.selling_unit = true`; no other table changes. They appear in every
+picker, the import template and the stock sheets. A unit counts whole numbers only
+(0 decimals) or parts (up to 3 decimals, starting at 0.25). The short name and the
+counting rule are fixed once a product uses the unit; the full name can always be
+changed, also for standard units. Removing takes an unused unit off the list by
+clearing the mark. A second unit typed under "Alternate unit" is not a selling unit
+until it is added. Pack and piece can be added back to the list and stay whole.
+
 The stock/selling-unit dropdown loads `/api/v1/units` and shows only twelve
-product units: bag, bndl, bot, Box, can, grm, kg, liter, milliliter, nos, pkt and
+standard product units: bag, bndl, bot, Box, can, grm, kg, liter, milliliter, nos, pkt and
 Tin. The non-product units dy, hr, Min and Point are hidden, but retained in the
-database. Pack, piece and litre are also no longer offered. Their backend
+database. Pack, piece and litre are also not offered unless added. Their backend
 rules remain available for existing products and older API clients; existing stock
 and receipt units are not renamed or converted. An old unit is shown as current
 informational text in the edit form, not an extra selectable choice. New options
