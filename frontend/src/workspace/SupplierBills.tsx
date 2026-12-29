@@ -16,6 +16,7 @@ import { DataTable } from "./shared";
 import { NewProductDialog } from "./NewProductDialog";
 import { SupplierDialog } from "./SupplierDialog";
 import type { Supplier } from "./SupplierDialog";
+import { shrink } from "../photo";
 import { day, goodsFilter, goodsName, useBranches, useGoods } from "./goods";
 import type { Goods } from "./goods";
 
@@ -24,19 +25,6 @@ type Line = { id: number; description: string; pack: string; unit: string; quant
 type Detail = Bill & { file_name: string; file_kind: "pdf" | "image" | "file"; lines: Line[]; waiting: { id: number; name: string; quantity: string; unit: string }[]; history: { event: "uploaded" | "confirmed" | "undone" | "removed"; at: string; by: string }[] };
 const statusName = { draft: "Check it", confirmed: "In stock", cancelled: "Undone", removed: "Removed" };
 const eventName = { uploaded: "Uploaded", confirmed: "Added to stock", undone: "Undone", removed: "Removed" };
-
-/** Phone photos are often larger than needed; a smaller copy uploads faster and reads the same. */
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || (file.size < 2_500_000 && /jpeg|png|webp/.test(file.type))) return file;
-  try {
-    const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, 3200 / Math.max(picture.width, picture.height)), canvas = document.createElement("canvas");
-    canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
-    canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height); picture.close();
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch { return file; }
-}
 
 export function SupplierBills({ branch, supplier, clearSupplier }: { branch: number; supplier: Supplier | null; clearSupplier: () => void }) {
   const { user } = useApp(), qc = useQueryClient();

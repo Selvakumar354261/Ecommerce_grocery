@@ -17,12 +17,11 @@ from sqlalchemy import func, or_, select
 from .db import database
 from .models import Branch, Movement, Offer, OfferRedemption, Order, OrderItem, POSCustomer, Product, ReturnExchange, Sale, SaleItem, Stock, User, Variant, now
 from .security import current_user, require
+from .units import mix_group
 from .pagination import PageQuery
 
 PAISA=Decimal('.01')
 ZERO=Decimal(0)
-# Loose goods are counted in their own unit; packs, bags and bottles are all "pieces".
-MEASURED={'kg','litre','grm','liter','milliliter'}
 Quantity=Annotated[Decimal,Field(gt=0,le=100000,max_digits=14,decimal_places=3)]
 Amount=Annotated[Decimal,Field(gt=0,le=10000000,max_digits=12,decimal_places=2)]
 Ident=Annotated[int,Field(gt=0)]
@@ -140,9 +139,9 @@ def rupees(value):
 # ---- What an offer is worth on a bill ----
 
 def describe_lines(db,checked):
-    """Add the product and group of every bill line."""
-    known={v.id:(v.product_id,category) for v,category in db.execute(select(Variant,Product.category).join(Product,Product.id==Variant.product_id).where(Variant.id.in_([x['variant_id'] for x in checked])))}
-    return [{**x,'product_id':known[x['variant_id']][0],'category':known[x['variant_id']][1]} for x in checked]
+    """Add the product, group and selling step of every bill line."""
+    known={v.id:{'product_id':v.product_id,'category':category,'step':v.step} for v,category in db.execute(select(Variant,Product.category).join(Product,Product.id==Variant.product_id).where(Variant.id.in_([x['variant_id'] for x in checked])))}
+    return [{**x,**known[x['variant_id']]} for x in checked]
 
 def targets(line,products,variants,categories=()):
     return line['product_id'] in products or line['variant_id'] in variants or line['category'] in categories
@@ -169,7 +168,7 @@ def buckets(offer,lines):
     """Items that count together for "buy X get Y" of the same product."""
     result={}
     for line in lines:
-        key=(line['unit'] if line['unit'] in MEASURED else 'pieces') if offer.rules.get('mix') else line['variant_id']
+        key=mix_group(line['unit'],line['step']) if offer.rules.get('mix') else line['variant_id']
         result.setdefault(key,[]).append(line)
     return list(result.values())
 
@@ -276,7 +275,7 @@ def not_enough(offer):
 def priced_line(variant,product,quantity,customer_type):
     from .services import pos_price
     price=pos_price(variant,customer_type,quantity)
-    return {'variant_id':variant.id,'product_id':product.id,'category':product.category,'name':product.name,'unit':variant.unit,'quantity':quantity,'price':price,'line_total':cash(price*quantity)}
+    return {'variant_id':variant.id,'product_id':product.id,'category':product.category,'name':product.name,'unit':variant.unit,'step':variant.step,'quantity':quantity,'price':price,'line_total':cash(price*quantity)}
 
 def candidates(db,products,variants,branch_id=None):
     """Sellable options, cheapest first."""

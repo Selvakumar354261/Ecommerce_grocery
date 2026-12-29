@@ -10,6 +10,7 @@ import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
+import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, money, quantity } from "../api";
 import { useApp } from "../context";
@@ -26,6 +27,7 @@ const actions = [
   { page: "pos", label: "New bill", icon: <PointOfSaleOutlined /> },
   { page: "inventory", label: "Update stock", icon: <Inventory2Outlined /> },
   { page: "purchases", label: "Record purchase", icon: <AddShoppingCartOutlined /> },
+  { page: "expenses", label: "Expenses", icon: <AccountBalanceWalletOutlined /> },
   { page: "transfers", label: "Move stock", icon: <SwapHorizOutlined /> },
   { page: "products", label: "Manage products", icon: <CategoryOutlined /> },
   { page: "sales", label: "Find a receipt", icon: <ReceiptLongOutlined /> },
@@ -93,6 +95,11 @@ export function DashboardPage({ branch }: { branch: number }) {
               <span>{name}</span>
               <strong>{money(d.period_sales)}</strong>
               <small>{money(d.previous_sales)} {shown === 1 ? "the day before" : `in the ${shown} days before`}</small>
+            </Paper>
+            <Paper className="metric" variant="outlined">
+              <span>Expenses, {name.toLowerCase()}</span>
+              <strong>{money(d.period_expenses)}</strong>
+              {canOpen(user, "expenses") ? <Link className="metric-link" to="/workspace/expenses">{Number(d.period_expenses) ? "See where it went" : "Add an expense"}</Link> : <small>{dates}</small>}
             </Paper>
             <Paper className="metric" variant="outlined">
               <span>Online orders in progress</span>

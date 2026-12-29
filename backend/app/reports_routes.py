@@ -75,9 +75,11 @@ def dashboard(branch_id:int|None=None,days:int=Query(7,ge=7,le=30),start:Date|No
     branches=[] if branch_id else [{'id':x.id,'name':x.name,'total':branch_totals.get(x.id,zero)} for x in db.execute(select(Branch.id,Branch.name))]
     branches.sort(key=lambda x:(-x['total'],x['name']))
     pos_sales=sale_net+replaced
+    spent=db.scalar(scoped(select(func.coalesce(func.sum(Expense.amount),0)).where(Expense.removed_at==None,Expense.spent_on>=first,Expense.spent_on<=last),Expense.branch_id))
     return {'net_sales':pos_sales+online_sales,'pos_sales':pos_sales,'online_sales':online_sales,'pending_orders':pending,'low_stock':low_stock,'trend':trend,'sales_count':sales_count,'orders_count':orders_count,
         'today_sales':total(today,today),'yesterday_sales':total(today-timedelta(days=1),today-timedelta(days=1)),'today_bills':sum(count for (day,_),(_,count) in bills.items() if day==today),
         'period_sales':total(first,last),'previous_sales':total(earlier,first-timedelta(days=1)),
+        'period_expenses':spent,
         'top_products':[{'name':name,'label':label,'unit':unit,'quantity':amount,'total':value.quantize(Decimal('0.01'))} for name,label,unit,amount,value in top],
         'low_items':[{'name':name,'label':label,'unit':unit,'branch':branch,'available':left,'reorder':limit} for name,label,unit,branch,left,limit in low_items],
         'branch_sales':branches}

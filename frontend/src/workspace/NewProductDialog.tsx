@@ -5,8 +5,9 @@ import { api, post } from "../api";
 import { badCost } from "../profit";
 import { ProfitLine } from "./CostPrices";
 import type { Goods } from "./goods";
+import type { Unit } from "../units";
+import { NEW_UNIT, UnitDialog, newUnitItem } from "./Units";
 
-type Unit = { symbol: string; name: string; default_min_qty: string; default_step: string; default_max_qty: string };
 const price = (value: string) => value.trim() !== "" && !badCost(value);
 
 /** The few things needed to start selling something new. The rest can be added later in Products. */
@@ -16,7 +17,7 @@ export function NewProductDialog({ start, onClose, onSaved }: { start: { name?: 
   const groups = useQuery({ queryKey: ["product-categories"], queryFn: () => api<string[]>("/admin/product-categories") });
   const [name, setName] = useState(start.name || ""), [category, setCategory] = useState(""), [unit, setUnit] = useState(start.unit || "bag"), [sku, setSku] = useState("");
   const [retail, setRetail] = useState(""), [wholesale, setWholesale] = useState(""), [cost, setCost] = useState(start.cost || "");
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [addingUnit, setAddingUnit] = useState(false);
   const chosen = units.data?.find((u) => u.symbol === unit);
   async function save() {
     if (!chosen) return;
@@ -41,7 +42,7 @@ export function NewProductDialog({ start, onClose, onSaved }: { start: { name?: 
           <TextField label="Product name" required value={name} onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 180 }} />
           <Box className="two-fields">
             <Autocomplete freeSolo options={groups.data || []} inputValue={category} onInputChange={(_, value) => setCategory(value)} renderInput={(params) => <TextField {...params} label="Stock group" required />} />
-            <TextField select label="Sold by the" required value={chosen ? unit : ""} onChange={(e) => setUnit(e.target.value)}>{(units.data || []).map((u) => <MenuItem key={u.symbol} value={u.symbol}>{u.symbol} - {u.name}</MenuItem>)}</TextField>
+            <TextField select label="Sold by the" required value={chosen ? unit : ""} onChange={(e) => { if (e.target.value === NEW_UNIT) setAddingUnit(true); else setUnit(e.target.value); }}>{(units.data || []).map((u) => <MenuItem key={u.symbol} value={u.symbol}>{u.symbol} - {u.name}</MenuItem>)}{newUnitItem}</TextField>
             <TextField label="Retail price" required type="number" value={retail} onChange={(e) => setRetail(e.target.value)} inputProps={field} />
             <TextField label="Wholesale price" required type="number" value={wholesale} onChange={(e) => setWholesale(e.target.value)} inputProps={field} />
             <TextField label="Cost price (optional)" type="number" value={cost} onChange={(e) => setCost(e.target.value)} inputProps={field} />
@@ -49,6 +50,7 @@ export function NewProductDialog({ start, onClose, onSaved }: { start: { name?: 
           </Box>
           <ProfitLine price={retail} wholesale_price={wholesale} cost_price={cost} />
         </Stack>
+        {addingUnit && <UnitDialog onClose={() => setAddingUnit(false)} onSaved={(made) => setUnit(made.symbol)} />}
       </DialogContent>
       <DialogActions>
         <Button disabled={busy} onClick={onClose}>Cancel</Button>

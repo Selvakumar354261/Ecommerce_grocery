@@ -16,6 +16,8 @@ import { ProductAdditionalFields, emptyProductExtra } from "../AdditionalFields"
 import type { ProductExtra } from "../AdditionalFields";
 import { DataTable, Heading } from "./shared";
 import { CostPrices, ProfitLine } from "./CostPrices";
+import type { Unit } from "../units";
+import { NEW_UNIT, UnitDialog, newUnitItem } from "./Units";
 
 
 function ProductBulkActions({ filters }: { filters: string }) {
@@ -131,7 +133,9 @@ export function Products() {
     queryKey: ["product-categories"],
     queryFn: () => api<string[]>("/admin/product-categories"),
   });
-  const unitDefinitions=useQuery({queryKey:['selling-units'],queryFn:()=>api<{symbol:string;name:string;decimal_places:number;default_min_qty:string;default_step:string;default_max_qty:string}[]>('/units')});
+  const unitDefinitions=useQuery({queryKey:['selling-units'],queryFn:()=>api<Unit[]>('/units')});
+  const [unitFor,setUnitFor]=useState<number|null>(null);
+  const chooseUnit=(i:number,unit:Unit)=>setVariants(current=>current.map((x,index)=>index===i?{...x,unit:unit.symbol,min_qty:unit.default_min_qty,step:unit.default_step,max_qty:unit.default_max_qty}:x));
   const [open, setOpen] = useState(false),
     [editingProduct, setEditingProduct] = useState<Product | null>(null),
     [name, setName] = useState(""),
@@ -387,7 +391,7 @@ export function Products() {
             <>
             <Alert severity="info">
               Choose a stock / selling unit and set its quantity limits below.
-              The backend enforces each unit's decimal precision. Each selling
+              Some units are sold in whole numbers only, others in parts too. Each selling
               option has its own stock; units are not automatically converted.
             </Alert>
             {unitDefinitions.isError && <Alert severity="error">Could not load units. <Button onClick={()=>void unitDefinitions.refetch()}>Retry</Button></Alert>}
@@ -420,21 +424,9 @@ export function Products() {
                       helperText={unitDefinitions.data&&!unitDefinitions.data.some(u=>u.symbol===v.unit)?`Existing unit: ${v.unit}. It remains unchanged unless you select a replacement.`:undefined}
                       onChange={(e) => {
                         const value = e.target.value;
+                        if(value===NEW_UNIT){setUnitFor(i);return;}
                         const definition=unitDefinitions.data?.find(u=>u.symbol===value);
-                        if(!definition)return;
-                        setVariants((current) =>
-                          current.map((x, index) =>
-                            index === i
-                              ? {
-                                  ...x,
-                                  unit: value,
-                                  min_qty:definition.default_min_qty,
-                                  step:definition.default_step,
-                                  max_qty:definition.default_max_qty,
-                                }
-                              : x,
-                          ),
-                        );
+                        if(definition)chooseUnit(i,definition);
                       }}
                     >
                       {unitDefinitions.data?.map((u) => (
@@ -442,6 +434,7 @@ export function Products() {
                           {u.symbol} - {u.name}
                         </MenuItem>
                       ))}
+                      {newUnitItem}
                     </TextField>
                     <TextField
                       fullWidth
@@ -517,6 +510,7 @@ export function Products() {
           </Button>
         </DialogActions>
       </Dialog>
+      {unitFor!==null&&<UnitDialog onClose={()=>setUnitFor(null)} onSaved={unit=>chooseUnit(unitFor,unit)}/>}
       <Dialog open={!!priceTarget} onClose={() => setPriceTarget(null)}>
         <DialogTitle>Edit prices</DialogTitle>
         <DialogContent>

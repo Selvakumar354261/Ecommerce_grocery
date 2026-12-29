@@ -23,6 +23,7 @@ import { BranchOrders } from "./workspace/BranchOrders";
 import { Inventory } from "./workspace/Inventory";
 import { Sales } from "./workspace/Sales";
 import { Transfers } from "./workspace/Transfers";
+import { Expenses } from "./workspace/Expenses";
 import { Purchases } from "./workspace/Purchases";
 import { Products } from "./workspace/Products";
 import { Branches } from "./workspace/Branches";
@@ -130,6 +131,8 @@ export function Operations() {
           <Transfers branch={branch} branches={branchList || []} />
         ) : path === "purchases" ? (
           <Purchases branch={branch} />
+        ) : path === "expenses" ? (
+          <Expenses branch={branch} />
         ) : path === "sales" ? (
           <Sales branch={branch} />
         ) : path === "products" ? (

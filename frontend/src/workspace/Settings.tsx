@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useApp } from "../context";
 import { Heading } from "./shared";
+import { UnitsPanel } from "./Units";
 
 export function Settings() {
   const { notify } = useApp(),
@@ -41,8 +42,9 @@ export function Settings() {
     <>
       <Heading
         title="Settings"
-        subtitle="Rewards, order holding time and other rules for the whole business."
+        subtitle="Units, rewards, order holding time and other rules for the whole business."
       />
+      <UnitsPanel />
       <ReferralRewardSettings />
       <PurchaseRewardSettings />
       {query.isError && <Alert severity="error">{query.error.message}</Alert>}

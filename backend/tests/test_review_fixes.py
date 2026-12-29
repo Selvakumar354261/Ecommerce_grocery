@@ -143,7 +143,7 @@ def test_catalogue_and_dashboard_query_counts_do_not_grow_with_data():
         assert len(statements) <= 4
         statements.clear()
         assert admin.get('/api/v1/dashboard').status_code == 200
-        assert len(statements) <= 12
+        assert len(statements) <= 13
     finally:
         event.remove(engine, 'before_cursor_execute', record)
 

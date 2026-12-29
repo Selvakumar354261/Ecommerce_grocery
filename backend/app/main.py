@@ -2,6 +2,8 @@
 from .common import *
 from .master_admin import router as master_admin_router
 from .native_details import router as native_details_router
+from .expenses import router as expenses_router
+from .unit_routes import router as unit_router
 from .offers import public as public_offers_router, router as offers_router
 from .vehicles import router as vehicles_router
 from .festivals import router as festivals_router
@@ -16,6 +18,8 @@ app=FastAPI(title='CHINNU Commerce API',version='1.0.0',docs_url='/api/docs',ope
 app.include_router(master_admin_router)
 app.include_router(native_details_router)
 app.include_router(offers_router)
+app.include_router(expenses_router)
+app.include_router(unit_router)
 app.include_router(public_offers_router)
 app.include_router(vehicles_router)
 app.include_router(festivals_router)

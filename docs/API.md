@@ -22,6 +22,8 @@ For writes that create financial or stock effects, send a unique `Idempotency-Ke
 | Transfers | GET /transfers, POST /transfers, POST /transfers/{id}/receive |
 | Purchasing | GET/POST /suppliers, GET/POST /suppliers/{id}/products, DELETE /suppliers/{id}/products/{variant_id}, GET/POST /purchases, POST /purchases/order, POST /purchases/{id}/receive, POST /purchases/{id}/cancel |
 | Supplier bills | POST /purchase-invoices/upload?branch_id=&filename=&supplier_id=, GET /purchase-invoices, GET /purchase-invoices/products, GET/DELETE /purchase-invoices/{id}, GET /purchase-invoices/{id}/file, GET /purchase-invoices/{id}/lines/{line}/fill?variant_id=, POST /purchase-invoices/{id}/confirm, POST /purchase-invoices/{id}/undo |
+| Units | GET /units (the list in pickers), GET/POST /admin/units, PUT/DELETE /admin/units/{id} (admin) |
+| Expenses | GET /expenses?start=&end=&branch_id=&category=&search=&removed=, GET /expenses/summary?start=&end=&branch_id=, GET /expenses/options?branch_id=, GET /expenses/export?start=&end=&branch_id= (Excel), POST /expenses, PUT /expenses/{id}, POST /expenses/{id}/remove, GET/PUT /expenses/{id}/bill (admin, or manager for the own branch) |
 | Administration | POST /admin/products, POST /admin/products/{id}/archive, PATCH /admin/variants/{id}/price, GET /admin/cost-prices, GET /admin/cost-prices/template?missing=, POST /admin/cost-prices/preview, POST /admin/cost-prices/import, POST /admin/branches, PUT /admin/branches/{id}, GET/POST /admin/users, POST /admin/users/{id}/toggle |
 | Reporting | GET /admin/products/export?category=&search= (Excel in the bulk import format), GET /dashboard?branch_id=, GET /reports/sales.csv?branch_id=, GET /admin/audit |
 | Readiness | GET /health |

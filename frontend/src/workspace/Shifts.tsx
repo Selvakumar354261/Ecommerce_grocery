@@ -19,6 +19,7 @@ type Shift = {
   counted_cash: string | null;
   expected_cash: string | null;
   current_expected: string;
+  till_expenses: string;
   variance: string | null;
   counted_card: string | null;
   expected_card: string | null;
@@ -170,12 +171,12 @@ export function Shifts({ branch }: { branch: number }) {
           { label: "Opened", value: (s) => date(s.opened_at) },
           {
             label: "Cash",
-            value: (s) =>
-              reconcile(
-                s.expected_cash ?? s.current_expected,
-                s.counted_cash,
-                s.variance,
-              ),
+            value: (s) => (
+              <>
+                {reconcile(s.expected_cash ?? s.current_expected, s.counted_cash, s.variance)}
+                {Number(s.till_expenses) > 0 && <Typography variant="caption">After {money(s.till_expenses)} taken for expenses</Typography>}
+              </>
+            ),
           },
           {
             label: "Card",

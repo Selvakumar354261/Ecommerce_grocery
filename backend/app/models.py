@@ -1,6 +1,6 @@
 ﻿from datetime import date as _date, datetime, timezone
 from decimal import Decimal
-from sqlalchemy import Boolean, CheckConstraint, Date as _Date, DateTime, ForeignKey, Integer, JSON, LargeBinary, Numeric, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date as _Date, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
@@ -476,6 +476,31 @@ class Shift(Base):
     approved_by: Mapped[int | None] = mapped_column(ForeignKey('users.id'))
     client_ip: Mapped[str | None] = mapped_column(String(45))
     system_info: Mapped[str | None] = mapped_column(String(200))
+
+class Expense(Base):
+    __tablename__ = 'expenses'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey('branches.id'))
+    category: Mapped[str] = mapped_column(String(40))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    spent_on: Mapped[_date] = mapped_column(_Date)
+    paid_to: Mapped[str] = mapped_column(String(120), default='')
+    note: Mapped[str] = mapped_column(String(500), default='')
+    method: Mapped[str] = mapped_column(String(10))
+    # Set when the cash came out of a cashier's till.
+    shift_id: Mapped[int | None] = mapped_column(ForeignKey('shifts.id'), index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey('users.id'))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    removed_by: Mapped[int | None] = mapped_column(ForeignKey('users.id'))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    remove_reason: Mapped[str | None] = mapped_column(String(300))
+    __table_args__ = (Index('ix_expenses_branch_day', 'branch_id', 'spent_on'), CheckConstraint('amount > 0', name='ck_expense_amount'), CheckConstraint("method IN ('cash','upi','card','bank')", name='ck_expense_method'), CheckConstraint("shift_id IS NULL OR method='cash'", name='ck_expense_till_cash'))
+
+class ExpenseBill(Base):
+    __tablename__ = 'expense_bills'
+    expense_id: Mapped[int] = mapped_column(ForeignKey('expenses.id'), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    content: Mapped[bytes] = mapped_column(LargeBinary)
 
 class CountRequest(Base):
     __tablename__ = 'count_requests'
