@@ -44,7 +44,7 @@ function Banners({ savings, samples }: { savings: boolean; samples: Product[] })
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const slides = [
-    { key: "grains", title: "Quality grains from CHINNU", text: "Rice, oils, nuts, cattle feed and everyday essentials.", action: "Shop all products", to: ALL, art: <img src="/chinnu-logo-transparent.png" alt="" /> },
+    { key: "grains", title: "Quality grains from CHINNU", text: "Rice, oils, nuts, cattle feed and everyday essentials.", action: "Shop all products", to: ALL, art: <img src="/chinnus-logo.png" alt="" /> },
     ...(savings ? [{ key: "savings", title: "Buy more, pay less", text: "Lower prices on larger quantities, applied in your cart.", action: "See savings", to: "/?view=savings", art: <div className="banner-packs">{samples.map((p) => <ProductArt key={p.id} product={p} />)}</div> }] : []),
     { key: "delivery", title: "Home delivery or shop pickup", text: "Choose what suits you, then pick a branch at checkout.", action: "Find your branch", to: "/#branches", art: <LocalShippingOutlined /> },
   ];

@@ -1,8 +1,8 @@
 /* Customer shop: green bar with search, banners, product rails. */
 .store-header.MuiAppBar-root { background: #15803d; color: #fff; }
 .store-bar.MuiContainer-root { display: flex; align-items: center; gap: 20px; min-height: 72px; }
-.store-logo { flex-shrink: 0; background: #fff; border-radius: 12px; padding: 4px 8px; line-height: 0; }
-.store-logo img { height: 48px; width: auto; }
+.store-logo { flex-shrink: 0; line-height: 0; }
+.store-logo img { height: 58px; width: auto; }
 .store-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 16px; background: #fff; color: #4b6354; border-radius: 999px; }
 .store-search:focus-within { box-shadow: 0 0 0 3px #86efac; }
 .store-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: #14301f; }
@@ -167,7 +167,7 @@
   .bottom-nav a[aria-current] { color: #15803d; }
   .MuiSnackbar-root { bottom: calc(74px + env(safe-area-inset-bottom)) !important; }
   .store-bar.MuiContainer-root { flex-wrap: wrap; gap: 8px; padding-block: 8px 10px; min-height: 0; }
-  .store-logo img { height: 36px; }
+  .store-logo img { height: 44px; }
   .store-actions { margin-left: auto; min-height: 40px; }
   .store-actions .wide-only { display: none; }
   .store-search { order: 3; flex: 1 0 100%; height: 44px; }

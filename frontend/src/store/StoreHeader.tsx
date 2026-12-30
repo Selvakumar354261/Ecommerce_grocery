@@ -65,7 +65,7 @@ export function StoreHeader() {
     <>
       <AppBar ref={ref} position="sticky" elevation={0} className="store-header">
         <Container maxWidth="xl" className="store-bar">
-          <Link to="/" className="store-logo" aria-label="CHINNU home"><img src="/chinnu-logo-transparent.png" alt="CHINNU" /></Link>
+          <Link to="/" className="store-logo" aria-label="CHINNU home"><img src="/chinnus-logo.png" alt="CHINNU" /></Link>
           <Search />
           <nav className="store-actions" aria-label="Account">
             {orders && <Button color="inherit" component={Link} to="/orders" className="wide-only" startIcon={<ReceiptLongOutlined />}>My orders</Button>}

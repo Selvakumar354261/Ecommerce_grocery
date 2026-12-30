@@ -199,7 +199,7 @@ class _StoreState extends State<Store> with WidgetsBindingObserver {
       toolbarHeight: 70,
       title: Row(
         children: [
-          Image.asset('assets/chinnu-logo.png', width: 66, height: 50),
+          Image.asset('assets/chinnu-logo.png', width: 50, height: 50),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

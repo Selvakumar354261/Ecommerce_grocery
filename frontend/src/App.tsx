@@ -21,7 +21,7 @@ function Header(){
  const {user,signOut}=useApp();
  const {pathname}=useLocation();
  return <AppBar ref={headerRef} position="sticky" color="inherit" elevation={0} className="topbar"><Container maxWidth="xl"><Toolbar disableGutters sx={{gap:2,minHeight:76}}>
-  <Link to={pathname.startsWith('/workspace')?'/workspace':'/portal/login'} className="brand" aria-label={pathname.startsWith('/workspace')?'Workspace home':'Staff sign in'}><img src="/chinnu-logo-transparent.png" alt="CHINNU" className="brand-logo"/></Link>
+  <Link to={pathname.startsWith('/workspace')?'/workspace':'/portal/login'} className="brand" aria-label={pathname.startsWith('/workspace')?'Workspace home':'Staff sign in'}><img src="/chinnus-logo.png" alt="CHINNU" className="brand-logo"/></Link>
   <Box sx={{flex:1,minWidth:0}}>{pathname.startsWith('/workspace')&&<Box id="workspace-header-slot"/>}</Box>
   {user&&pathname!=='/portal/login'&&<Box className="header-actions">
   <Button component={Link} to="/workspace">Workspace</Button>
