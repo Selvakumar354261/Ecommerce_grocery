@@ -1,7 +1,7 @@
 import logging
 import time
-from .db import SessionLocal
-from .services import expire_reservations
+from .core.db import SessionLocal
+from .core.services import expire_reservations
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
 log=logging.getLogger('chinnu.worker')

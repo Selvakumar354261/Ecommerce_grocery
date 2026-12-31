@@ -92,7 +92,7 @@ conventions and quantity/value interpretation before creating operational record
 
 Revision 0044 gives every installation the 16 standard units, so products can be imported without Tally; units that exist are not changed.
 
-`python -m app.import_units /reference/Master.xml` previews unit definitions only.
+`python -m app.importers.import_units /reference/Master.xml` previews unit definitions only.
 Add `--apply` to insert missing units under the automatically managed CHINNU
 profile. The source must be mounted read-only. Repeated definitions are checked
 for conflicts before any write; existing units are never overwritten. The loader

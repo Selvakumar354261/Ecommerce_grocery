@@ -1,9 +1,9 @@
 import os
 from decimal import Decimal
 from sqlalchemy import select
-from app.db import SessionLocal, engine
+from app.core.db import SessionLocal, engine
 from app.models import Branch, User, Product, Variant, Stock, Movement, Supplier
-from app.security import hash_password
+from app.core.security import hash_password
 
 def main():
     assert engine.url.database == 'grocery_test', 'Sample data is restricted to the isolated test database.'

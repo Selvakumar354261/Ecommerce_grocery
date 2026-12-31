@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { Scene } from "../festivals";
+import type { Scene } from "../lib/festivals";
 
 const items: Record<string, React.ReactNode> = {
   star: <><circle r="26" fill="#fbbf24" opacity=".18" /><path d="M0 -18L5 -6L18 -5L8 3L11 16L0 9L-11 16L-8 3L-18 -5L-5 -6Z" fill="#fbbf24" /></>,

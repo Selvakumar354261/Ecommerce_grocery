@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'api.dart';
-import 'payment_dialog.dart';
-import 'account_pages.dart';
-import 'delivery_widgets.dart';
+import 'data/api.dart';
+import 'widgets/payment_dialog.dart';
+import 'screens/account_pages.dart';
+import 'widgets/delivery_widgets.dart';
 
 const green = Color(0xff1d6546), bg = Color(0xfff3f8f3);
 void main() => runApp(const DeliveryApp());

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { againOf, blankDraft, byDay, compared, paidBy, problemOf, shareOfSales, type Expense } from '../src/expenses.ts';
+import { againOf, blankDraft, byDay, compared, paidBy, problemOf, shareOfSales, type Expense } from '../src/lib/expenses.ts';
 
 const today = '2026-12-29';
 const item = (part: Partial<Expense>) => ({ id: 1, branch_id: 2, category: 'Rent', amount: '500.00', spent_on: '2026-12-01', paid_to: 'Owner', note: '', method: 'cash', shift_id: 7, till: 'RAVI', ...part }) as Expense;

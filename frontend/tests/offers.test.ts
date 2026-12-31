@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blank, bodyOf, changeKind, draftOf, headline, includes, namer, problemOf, sentence, hasSeller, toggleSeller, type Draft, type Offer, type PublicOffer } from '../src/offerText.ts';
+import { blank, bodyOf, changeKind, draftOf, headline, includes, namer, problemOf, sentence, hasSeller, toggleSeller, type Draft, type Offer, type PublicOffer } from '../src/lib/offerText.ts';
 
 const catalogue = [
   { id: 1, name: 'Ponni Rice', category: 'Rice', variants: [{ id: 11, label: '5 kg', unit: 'bag' }, { id: 12, label: '10 kg', unit: 'bag' }] },

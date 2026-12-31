@@ -1,4 +1,4 @@
-import type { Placed } from "../festivals";
+import type { Placed } from "../lib/festivals";
 import { drawings } from "./art";
 
 /* Every picture stands on the point 0,0 and grows upwards, so a scene only says where its feet are. */

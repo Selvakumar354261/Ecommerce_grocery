@@ -1,9 +1,9 @@
 """Explicitly enabled local administrator-only seed; no demo business data."""
 import os
 from sqlalchemy import select
-from .db import SessionLocal
+from .core.db import SessionLocal
 from .models import User
-from .security import hash_password
+from .core.security import hash_password
 
 def main():
     if os.getenv('SEED_ADMIN_ONLY','false').lower()!='true':

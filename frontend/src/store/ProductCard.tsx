@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { Button, IconButton, MenuItem, TextField } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 import Remove from "@mui/icons-material/Remove";
-import { money, quantity } from "../api";
-import { useApp } from "../context";
-import type { Product, Variant } from "../types";
+import { money, quantity } from "../lib/api";
+import { useApp } from "../lib/context";
+import type { Product, Variant } from "../lib/types";
 import { ProductArt } from "./ProductArt";
-import { headline } from "../offerText";
+import { headline } from "../lib/offerText";
 import { offersFor, useOffers } from "./useOffers";
 import { nextQuantity, nextSaving, snapQuantity, startQuantity, unitPrice } from "./quantity";
 

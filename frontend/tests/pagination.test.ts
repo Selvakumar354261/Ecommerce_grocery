@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pageBounds} from '../src/pageBounds.ts';
+import {pageBounds} from '../src/lib/pageBounds.ts';
 
 test('empty results keep navigation on page one with zero range',()=>{
   assert.deepEqual(pageBounds(8,25,0),{page:1,pages:1,from:0,to:0});

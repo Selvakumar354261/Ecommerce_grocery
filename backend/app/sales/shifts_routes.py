@@ -1,0 +1,67 @@
+"""Cashier shifts."""
+from ..core.common import *
+from ..reports.expenses import shift_totals, till_expenses
+
+router=APIRouter()
+
+@router.get(prefix+'/shifts/open-state')
+def shift_open_state(branch_id:int=Query(gt=0),user:User=UserDep,db:DBSession=DB):
+    scope(user,branch_id,('admin','manager','cashier'))
+    ident=db.scalar(select(Shift.id).where(Shift.actor_id==user.id,Shift.branch_id==branch_id,Shift.closed_at==None))
+    return {'open':ident is not None,'id':ident}
+
+@router.get(prefix+'/shifts')
+def shifts(branch_id:int|None=None,user:User=UserDep,db:DBSession=DB,paging:PageQuery=Paging):
+    if branch_id is None: require(user,('admin',))
+    else: scope(user,branch_id,('admin','manager','cashier'))
+    q=select(Shift)
+    if branch_id is not None:q=q.where(Shift.branch_id==branch_id)
+    if user.role=='cashier':q=q.where(Shift.actor_id==user.id)
+    result=[]
+    for s in db.scalars(paging.query(db,q.order_by(Shift.id.desc()),100)).all():
+        totals=shift_totals(db,s)
+        cashier=db.get(User,s.actor_id).name
+        system=f"{s.system_info or 'System not recorded'} · IP {s.client_ip or 'not recorded'}"
+        result.append({**row(s),'branch_name':db.get(Branch,s.branch_id).name,'cashier':f'{cashier} — {system}','till_expenses':format(money(till_expenses(db,s.id)),'.2f'),'current_expected':format(money(s.opening_cash+totals['cash']),'.2f'),'current_expected_card':format(money(totals['card']),'.2f'),'current_expected_upi':format(money(totals['upi']),'.2f')})
+    return paging.result(result)
+
+@router.post(prefix+'/shifts/open')
+def shift_open(data:ShiftOpenIn,request:Request,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
+    scope(user,data.branch_id,('admin','manager','cashier'))
+    def apply():
+        db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':10_000_000+user.id})
+        if db.scalar(select(Shift).where(Shift.actor_id==user.id,Shift.closed_at==None)):
+            raise HTTPException(409,'Close your existing cashier shift before opening another.')
+        client_ip=request.headers.get('x-real-ip') or (request.client.host if request.client else None)
+        system_info=system_label(request.headers.get('user-agent'))
+        s=Shift(actor_id=user.id,branch_id=data.branch_id,opening_cash=data.cash,client_ip=client_ip,system_info=system_info);db.add(s);db.flush();audit(db,user,'shift.open',s.id,cash=str(data.cash),client_ip=client_ip,system_info=system_info)
+        return {'id':s.id}
+    return idempotent(db,user,'shift.open',idempotency_key,data.model_dump(mode='json'),apply)
+
+@router.post(prefix+'/shifts/{ident}/close')
+def shift_close(ident:int,data:ShiftCloseIn,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
+    s=get_or_404(db,Shift,ident,True);scope(user,s.branch_id,('manager','cashier'))
+    if s.actor_id!=user.id:raise HTTPException(403,'Only your own shift can be submitted for closure.')
+    def apply():
+        if s.closure_status!='open':raise HTTPException(409,'This shift has already been submitted for closure.')
+        totals=shift_totals(db,s)
+        s.expected_cash=s.opening_cash+totals['cash'];s.counted_cash=data.cash;s.variance=data.cash-s.expected_cash
+        s.expected_card=totals['card'];s.counted_card=data.card;s.card_variance=data.card-s.expected_card
+        s.expected_upi=totals['upi'];s.counted_upi=data.upi;s.upi_variance=data.upi-s.expected_upi
+        shortage=any(value<0 for value in (s.variance,s.card_variance,s.upi_variance))
+        reason=(data.shortage_reason or '').strip()
+        if shortage and len(reason)<3:raise HTTPException(422,'Enter a reason for the payment shortage.')
+        s.shortage_reason=reason or None;s.closure_requested_at=now();s.closed_at=now();s.closure_status='pending'
+        audit(db,user,'shift.close_requested',s.id,counted_cash=str(data.cash),cash_variance=str(s.variance),counted_card=str(data.card),card_variance=str(s.card_variance),counted_upi=str(data.upi),upi_variance=str(s.upi_variance),shortage_reason=s.shortage_reason)
+        return {'id':s.id,'closure_status':s.closure_status,'variance':format(money(s.variance),'.2f'),'card_variance':format(money(s.card_variance),'.2f'),'upi_variance':format(money(s.upi_variance),'.2f')}
+    return idempotent(db,user,f'shift.close.{ident}',idempotency_key,data.model_dump(mode='json'),apply)
+
+@router.post(prefix+'/shifts/{ident}/approve-close')
+def shift_approve_close(ident:int,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
+    s=get_or_404(db,Shift,ident,True);scope(user,s.branch_id,('admin','manager'))
+    def apply():
+        if s.closure_status!='pending':raise HTTPException(409,'Only a pending shift closure can be approved.')
+        s.closure_status='approved';s.approved_at=now();s.approved_by=user.id
+        audit(db,user,'shift.close_approved',s.id,cash_variance=str(s.variance),card_variance=str(s.card_variance),upi_variance=str(s.upi_variance),shortage_reason=s.shortage_reason)
+        return {'id':s.id,'closure_status':s.closure_status}
+    return idempotent(db,user,f'shift.approve_close.{ident}',idempotency_key,{},apply)

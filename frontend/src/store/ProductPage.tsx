@@ -1,17 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button, Container, Skeleton } from "@mui/material";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
-import { money, quantity } from "../api";
-import { useApp } from "../context";
-import { ProductArt } from "./ProductArt";
+import { money, quantity } from "../lib/api";
+import { useApp } from "../lib/context";
+import type { Product } from "../lib/types";
+import { photoUrl, ProductArt } from "./ProductArt";
 import { availableFirst, firstVariant, inStock, QuantityControl, sizeName } from "./ProductCard";
 import { Rail, StoreFooter } from "./Shop";
 import { categoryLink } from "./StoreHeader";
 import { unitPrice } from "./quantity";
-import { namer, sentence } from "../offerText";
+import { namer, sentence } from "../lib/offerText";
 import { offersFor, useOffers } from "./useOffers";
+
+function Gallery({ product }: { product: Product }) {
+  const photos = product.images || [], [picked, setPicked] = useState(photos[0]), shown = photos.includes(picked) ? picked : photos[0];
+  return (
+    <div className="product-gallery">
+      <ProductArt key={shown} product={product} photo={shown} large />
+      {photos.length > 1 && <div className="gallery-picks" role="group" aria-label="Photos">{photos.map((id, i) => <button type="button" key={id} aria-pressed={id === shown} aria-label={`Photo ${i + 1} of ${photos.length}`} onClick={() => setPicked(id)}><img src={photoUrl(id)} alt="" /></button>)}</div>}
+    </div>
+  );
+}
 
 export function ProductPage({ loading }: { loading: boolean }) {
   const { catalogue, cart } = useApp(), offers = useOffers();
@@ -34,7 +45,7 @@ export function ProductPage({ loading }: { loading: boolean }) {
       <Container className="store" component="main" maxWidth="xl">
         <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to={categoryLink(product.category)}>{product.category}</Link><span>/</span><span>{product.name}</span></nav>
         <div className="product-page">
-          <ProductArt product={product} />
+          <Gallery key={product.id} product={product} />
           <div>
             <h1>{product.name}</h1>
             <div className="item-price"><strong>{money(unitPrice(v, qty))}</strong><span>/{v.unit}</span></div>

@@ -3,9 +3,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from app.main import app
-from app.schemas import CartIn, VariantIn, OrderIn
-from app.security import hash_password, verify_password
-from app.services import distance, money
+from app.core.schemas import CartIn, VariantIn, OrderIn
+from app.core.security import hash_password, verify_password
+from app.core.services import distance, money
 
 def test_password_salt_and_verification():
     first=hash_password('A realistic password 123!')

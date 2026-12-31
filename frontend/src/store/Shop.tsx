@@ -7,9 +7,9 @@ import NearMeOutlined from "@mui/icons-material/NearMeOutlined";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
-import { useApp } from "../context";
-import type { Branch, Product } from "../types";
+import { api } from "../lib/api";
+import { useApp } from "../lib/context";
+import type { Branch, Product } from "../lib/types";
 import { FestivalBanner } from "../festive/Festive";
 import { useFestival } from "../festive/motion";
 import { CategoryArt, ProductArt } from "./ProductArt";
@@ -17,8 +17,8 @@ import { availableFirst, firstVariant, inStock, ProductCard } from "./ProductCar
 import { categoriesOf, categoryLink } from "./StoreHeader";
 import { nextSaving } from "./quantity";
 import { useScroller } from "./useScroller";
-import { headline, includes, namer, sentence, wholeShop } from "../offerText";
-import { Ticket } from "../OfferTicket";
+import { headline, includes, namer, sentence, wholeShop } from "../lib/offerText";
+import { Ticket } from "../workspace/offers/OfferTicket";
 import { useOffers } from "./useOffers";
 
 const ALL = "/?view=all";

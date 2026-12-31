@@ -1,4 +1,4 @@
-import { amounts, festivalOf, speeds, type Current, type Piece } from "../festivals";
+import { amounts, festivalOf, speeds, type Current, type Piece } from "../lib/festivals";
 
 type Dot = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string; paper: boolean };
 type Mover = { x: number; y: number; size: number; pace: number; phase: number; color: string };

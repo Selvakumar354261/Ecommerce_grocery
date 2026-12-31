@@ -1,4 +1,4 @@
-import { festivalOf } from "../festivals";
+import { festivalOf } from "../lib/festivals";
 
 const GOLD = "#fbbf24", CREAM = "#fff7e6", LEAF = "#22a04a";
 const petalRing = (count: number, distance: number, rx: number, ry: number, fill: string) =>

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:chinnu_customer/api.dart';
-import 'package:chinnu_customer/cart_controller.dart';
+import 'package:chinnu_customer/data/api.dart';
+import 'package:chinnu_customer/data/cart_controller.dart';
 
 class CartApi extends Api {
   List<Map<String, dynamic>> items = [];

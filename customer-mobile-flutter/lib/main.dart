@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'api.dart';
-import 'checkout.dart';
-import 'customer_pages.dart';
-export 'product_card.dart';
-import 'product_card.dart';
-import 'cart_controller.dart';
+import 'data/api.dart';
+import 'screens/checkout.dart';
+import 'screens/customer_pages.dart';
+export 'widgets/product_card.dart';
+import 'widgets/product_card.dart';
+import 'data/cart_controller.dart';
 
 const green = Color(0xff175c3c);
 void main() => runApp(const CustomerApp());

@@ -1,9 +1,9 @@
 """Interactive first administrator creation for an empty non-demo installation."""
 import getpass
 from sqlalchemy import select
-from .db import SessionLocal
+from .core.db import SessionLocal
 from .models import User
-from .security import hash_password
+from .core.security import hash_password
 
 def main():
     name=input('Administrator name: ').strip()

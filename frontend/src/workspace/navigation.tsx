@@ -1,4 +1,5 @@
 import DashboardOutlined from "@mui/icons-material/DashboardOutlined";
+import AssessmentOutlined from "@mui/icons-material/AssessmentOutlined";
 import PointOfSaleOutlined from "@mui/icons-material/PointOfSaleOutlined";
 import ScheduleOutlined from "@mui/icons-material/ScheduleOutlined";
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
@@ -19,7 +20,7 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import CelebrationOutlined from "@mui/icons-material/CelebrationOutlined";
-import type { User } from "../types";
+import type { User } from "../lib/types";
 
 type NavItem = { id: string; name: string; icon: React.ReactNode };
 
@@ -35,6 +36,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales",
     items: [
+      { id: "reports", name: "Sales & reports", icon: <AssessmentOutlined /> },
       { id: "sales", name: "Sales & receipts", icon: <ReceiptLongOutlined /> },
       { id: "orders", name: "Online orders", icon: <ShoppingBagOutlined /> },
       { id: "deliveries", name: "Delivery management", icon: <DeliveryDiningOutlined /> },
@@ -73,7 +75,7 @@ const groups: { label: string; items: NavItem[] }[] = [
 ];
 
 // Temporary navigation visibility only; feature code, backend permissions and data are retained.
-const hiddenTabs = new Set(["audit", "orders", "deliveries"]);
+const hiddenTabs = new Set(["audit"]);
 
 /** Menu groups this user can open. Use canOpen before linking to a screen. */
 export function menuFor(user: User | null) {

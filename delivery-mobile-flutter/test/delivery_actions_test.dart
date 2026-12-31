@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:chinnu_delivery/api.dart';
+import 'package:chinnu_delivery/data/api.dart';
 import 'package:chinnu_delivery/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
