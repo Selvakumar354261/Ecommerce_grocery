@@ -2,7 +2,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from app.db import SessionLocal, engine
+from app.core.db import SessionLocal, engine
 from app.main import app
 from sample_data import main as seed
 

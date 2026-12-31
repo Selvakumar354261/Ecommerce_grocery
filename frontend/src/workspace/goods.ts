@@ -1,7 +1,7 @@
 import { createFilterOptions } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
-import type { Branch } from "../types";
+import { api } from "../lib/api";
+import type { Branch } from "../lib/types";
 
 /** One selling option, as offered when buying. */
 export type Goods = { variant_id: number; product_id: number; sku: string; name: string; label: string; unit: string; price: string; last_price: string | null };

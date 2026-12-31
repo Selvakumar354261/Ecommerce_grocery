@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
-import { includes, wholeShop, type PublicOffer } from "../offerText";
-import type { Product } from "../types";
+import { api } from "../lib/api";
+import { includes, wholeShop, type PublicOffer } from "../lib/offerText";
+import type { Product } from "../lib/types";
 
 const none: PublicOffer[] = [];
 /** Running offers anyone may see. The shop works the same without them. */

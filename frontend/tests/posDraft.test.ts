@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { posDraftKey, readPOSDraft } from '../src/posDraft.ts';
+import { posDraftKey, readPOSDraft } from '../src/lib/posDraft.ts';
 
 const customer = { customer_id: 3, mobile: '9876543210', name: 'BUYER', customer_code: 'CUS-123', address: 'Market Road' };
 const draft = {

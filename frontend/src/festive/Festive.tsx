@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
-import { festivalOf, greetingLines, speeds, type Current, type Scene } from "../festivals";
+import { festivalOf, greetingLines, speeds, type Current, type Scene } from "../lib/festivals";
 import { FestivalArt } from "./art";
 import { Garland } from "./Garland";
 import { isPaused, setPaused, useFestival, usePaused, useStill } from "./motion";

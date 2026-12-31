@@ -1,4 +1,4 @@
-/** Chooses a drawing for a product from its name, category and unit. There are no product photos. */
+/** Chooses a drawing for a product from its name, category and unit. Shown until the product has a photo. */
 export type Pack = "sack" | "packet" | "bottle" | "can" | "tin" | "bowl" | "gift" | "box";
 export type Look = { pack: Pack; word: string; size: string; amount: number; tint: string; color: string };
 

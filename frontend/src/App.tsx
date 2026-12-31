@@ -2,18 +2,18 @@
 import {Link,Navigate,Route,Routes,useLocation} from 'react-router-dom';
 import {Alert,AppBar,Box,Button,CircularProgress,Container,Snackbar,Toolbar} from '@mui/material';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {api,post,setCsrf} from './api';
-import {AppContext,useApp} from './context';
-import type {CartLine,Product,User} from './types';
-import {Checkout,CustomerOrders} from './Shop';
+import {api,post,setCsrf} from './lib/api';
+import {AppContext,useApp} from './lib/context';
+import type {CartLine,Product,User} from './lib/types';
+import {Checkout,CustomerOrders} from './store/CheckoutAndOrders';
 import {Shop} from './store/Shop';
 import {ProductPage} from './store/ProductPage';
 import {StoreHeader} from './store/StoreHeader';
-import {useHeaderHeight} from './useHeaderHeight';
-import {Operations} from './Operations';
-import {Login,StaffLogin} from './Login';
+import {useHeaderHeight} from './lib/useHeaderHeight';
+import {Operations} from './workspace/Operations';
+import {Login,StaffLogin} from './login/Login';
 import {FestivalPage} from './festive/Festive';
-import {useCustomerCart} from './useCustomerCart';
+import {useCustomerCart} from './store/useCustomerCart';
 
 /** Staff header. Customers get StoreHeader. */
 function Header(){

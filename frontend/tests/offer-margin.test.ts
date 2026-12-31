@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blank, dealProblem } from '../src/offerText.ts';
-import { probe, saferDraft, withoutLosers, type ProfitReport } from '../src/offerMargin.ts';
+import { blank, dealProblem } from '../src/lib/offerText.ts';
+import { probe, saferDraft, withoutLosers, type ProfitReport } from '../src/lib/offerMargin.ts';
 
 const report = (part: Partial<ProfitReport>): ProfitReport => ({ safe: 0, loss: 1, unknown: 0, safe_values: null, losing_ids: [], rows: [], total: null, ...part });
 

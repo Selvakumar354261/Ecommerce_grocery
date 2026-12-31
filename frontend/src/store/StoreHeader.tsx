@@ -9,8 +9,8 @@ import HomeOutlined from "@mui/icons-material/HomeOutlined";
 import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
-import { useApp } from "../context";
-import { useHeaderHeight } from "../useHeaderHeight";
+import { useApp } from "../lib/context";
+import { useHeaderHeight } from "../lib/useHeaderHeight";
 
 export const categoryLink = (name: string) => "/?" + new URLSearchParams({ category: name });
 /** Largest categories first. */

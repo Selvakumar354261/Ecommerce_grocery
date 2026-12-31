@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
-import { api } from "../api";
-import { showsOn, type Current } from "../festivals";
+import { api } from "../lib/api";
+import { showsOn, type Current } from "../lib/festivals";
 
 /** Pausing holds for the whole visit and for every decoration at once. */
 const KEY = "chinnu-festive-paused", listeners = new Set<() => void>();

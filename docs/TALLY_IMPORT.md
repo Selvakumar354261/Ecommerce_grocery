@@ -1,6 +1,6 @@
 # Fresh Tally import
 
-`python -m app.import_tally /path/Master.xml --as-of YYYY-MM-DD` is a read-only parse report.
+`python -m app.importers.import_tally /path/Master.xml --as-of YYYY-MM-DD` is a read-only parse report.
 Adding `--replace-all` deletes application data in one transaction and imports the file.
 Administrator accounts alone are retained; all sessions are removed. Always back up
 the application database and stop application writers first. Never use this command

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addMonths,dayCount,groupTrend,addDays,monthWeeks,periodName,rangeOf,showRange} from '../src/period.ts';
+import {addMonths,dayCount,groupTrend,addDays,monthWeeks,periodName,rangeOf,showRange} from '../src/lib/period.ts';
 const today='2026-03-01';
 test('quick choices follow the calendar, including short months',()=>{
   const r=(preset:any,day=today)=>Object.values(rangeOf({preset},day)).join(' ');

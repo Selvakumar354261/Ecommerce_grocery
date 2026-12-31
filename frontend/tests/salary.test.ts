@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {currentRule,describeRule,indiaDay,monthRange,recentMonths} from '../src/salary.ts';
+import {currentRule,describeRule,indiaDay,monthRange,recentMonths} from '../src/lib/salary.ts';
 const rule=(id:number,effective_date:string,extra={})=>({id,cashier_id:1,effective_date,percentage:'5.00',product_ids:[],product_rates:[],...extra});
 test('dates follow India time and never pass today',()=>{
   assert.equal(indiaDay(new Date('2026-12-31T18:30:00Z')),'2027-01-01');

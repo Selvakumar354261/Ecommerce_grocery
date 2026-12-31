@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { codeDigits, mobileDigits, returnPath, showMobile, validMobile } from "../src/auth.ts";
+import { codeDigits, mobileDigits, returnPath, showMobile, validMobile } from "../src/lib/auth.ts";
 
 test("mobile numbers survive pasting and autofill", () => {
   for (const text of ["9876543210", "+91 98765 43210", "919876543210", "09876543210", "98765-43210"]) assert.equal(mobileDigits(text), "9876543210", text);

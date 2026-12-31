@@ -28,6 +28,11 @@ are reported on screen but not spread over the items.
   person, with suggestions.
 - Quantities are converted to the shop's unit: kg and quintal, dozens, and kg to bags when the
   product name has the bag weight ("26kg LG Brand"). A unit that is not certain is left empty.
+- Every product on the bill is compared with its earlier purchases: the last price, the average
+  (by quantity), the lowest price, who sold it and when. The bill shows how much more or less it
+  costs than at the last prices, and each item has a price graph and a list of up to 12 purchases.
+  Purchases are ordered by the date on the bill. Undone bills and goods not received do not count.
+  Managers see only their own branch. All prices are per shop unit, without GST.
 - Uploading changes nothing. Confirming adds the stock, records one received purchase per item,
   updates the cost price and links the products to the supplier, all or nothing.
 - The same file, or the same bill number from the same supplier, cannot be added twice.

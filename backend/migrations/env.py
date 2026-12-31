@@ -1,5 +1,5 @@
 from alembic import context
-from app.db import Base, engine
+from app.core.db import Base, engine
 from app import models
 
 target_metadata=Base.metadata

@@ -1,4 +1,5 @@
-import type { Product } from "../types";
+import { useState } from "react";
+import type { Product } from "../lib/types";
 import { categoryLook, look, type Look } from "./art";
 
 const CREAM = "#fffaf0", INK = "#14301f";
@@ -89,8 +90,12 @@ function Art({ art }: { art: Look }) {
   return <div className="product-art" style={{ background: art.tint }} aria-hidden="true"><svg viewBox="0 0 120 120"><Drawing art={art} /></svg></div>;
 }
 
-export function ProductArt({ product }: { product: Product }) {
-  const v = product.variants[0];
+export const photoUrl = (id: number, size: "small" | "large" = "small") => `/api/v1/product-images/${id}/${size}`;
+
+/** The product's photo, or a drawing while it has none or the photo cannot be loaded. */
+export function ProductArt({ product, photo = product.images?.[0], large = false }: { product: Product; photo?: number; large?: boolean }) {
+  const [broken, setBroken] = useState<number | null>(null), v = product.variants[0];
+  if (photo && photo !== broken) return <div className="product-art photo"><img src={photoUrl(photo, large ? "large" : "small")} alt={large ? product.name : ""} loading={large ? "eager" : "lazy"} decoding="async" onError={() => setBroken(photo)} /></div>;
   return <Art art={look({ name: product.name, category: product.category, unit: v?.unit, label: v?.label })} />;
 }
 export const CategoryArt = ({ category }: { category: string }) => <Art art={categoryLook(category)} />;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:chinnu_delivery/api.dart';
-import 'package:chinnu_delivery/delivery_widgets.dart';
+import 'package:chinnu_delivery/data/api.dart';
+import 'package:chinnu_delivery/widgets/delivery_widgets.dart';
 
 void main(){
   testWidgets('delivery card fits narrow screen and large text',(tester)async{

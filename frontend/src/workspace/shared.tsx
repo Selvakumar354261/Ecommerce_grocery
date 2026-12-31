@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PageControls, pagerFor } from "../pagination";
+import { PageControls, pagerFor } from "../components/pagination";
 import { Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 
 

@@ -66,7 +66,7 @@ Keep customer and staff sessions in separate browser profiles or private windows
 | proxy | Nginx same-origin web/API routing, bound to localhost |
 | tests | Optional test-profile runner against grocery_test |
 
-`backend/app` contains models, schemas, authentication, business services, routes, seed, worker, and administrator bootstrap. `backend/migrations` contains the frozen initial SQL and Alembic revision. `frontend/src` contains the customer and staff UI. `infra` holds reverse-proxy routing. `docs` describes architecture, operations, API examples, and actual validation.
+The code is grouped by what it does, with the same names in the server, its tests and the staff portal. See `docs/STRUCTURE.md` for what is in each folder and where new code goes. `infra` holds reverse-proxy routing and `docs` describes architecture, operations, API examples and validation.
 
 ## Offers and voucher codes
 
@@ -79,6 +79,10 @@ Purchases start from the supplier: add their products, then upload each bill (PD
 It is read on this server and checked by a person before stock changes. See `docs/PURCHASES.md`.
 
 Rent, power, fuel, wages and other running costs are kept in **Workspace > Expenses**. See `docs/EXPENSES.md`.
+
+Product photos for the online shop, the till and the customer app are added in **Workspace > Products**, one product at a time or many at once by file name. See `docs/PRODUCT_PHOTOS.md`.
+
+Sales by date, week, month or any chosen dates, with comparisons, every bill and an Excel download, are in **Workspace > Sales & reports**. See `docs/SALES_REPORTS.md`.
 
 ## Delivery mobile app
 

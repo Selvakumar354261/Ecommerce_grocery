@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badCost, profits } from '../src/profit.ts';
+import { badCost, profits } from '../src/lib/profit.ts';
 
 test('profit is shown for each selling price once a cost is known', () => {
   assert.equal(profits({ price: '390', cost_price: null }), null);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { billProblem, billTotal, costFor, priceChange } from '../src/bill.ts';
+import { billProblem, billTotal, comparePrice, costFor } from '../src/lib/bill.ts';
 
 const line = { variant_id: 1, skip: false, quantity: '50', cost: '988', touched: false };
 
@@ -20,7 +20,10 @@ test('the printed amount is spread over what came in', () => {
 });
 
 test('price changes since the last purchase', () => {
-  assert.equal(priceChange('950', '988'), 4);
-  assert.equal(priceChange('1000', '988'), -1.2);
-  assert.equal(priceChange(null, '988'), null);
+  const paid = (unit_cost: string) => { const one = { id: 1, date: '2026-12-01', supplier_id: 1, supplier: 'Mill', branch: 'Main', bill: '', quantity: '5', unit_cost }; return { times: 1, average: unit_cost, lowest: one, recent: [one] }; };
+  assert.deepEqual(comparePrice(paid('950'), '988', '50'), { verdict: 'dearer', change: 38, percent: 4, total: 1900 });
+  assert.deepEqual(comparePrice(paid('1000.10'), '988', '2.5'), { verdict: 'cheaper', change: -12.1, percent: 1.2, total: -30.25 });
+  assert.equal(comparePrice(paid('988.00'), '988', '')?.verdict, 'same');
+  assert.equal(comparePrice(undefined, '988', '1')?.verdict, 'first');
+  assert.equal(comparePrice(paid('950'), '', '1'), null);
 });

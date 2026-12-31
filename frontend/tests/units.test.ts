@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ideasLeft, unitProblem } from "../src/units.ts";
+import { ideasLeft, unitProblem } from "../src/lib/units.ts";
 
 const units = [{ symbol: "bag", name: "Bag" }, { symbol: "bot", name: "Bottle" }];
 test("a new unit needs both names and no double", () => {
