@@ -28,7 +28,7 @@ export function PauseButton() {
   return useStill() ? null : <button type="button" className="fx-pause" aria-label={paused ? "Play animations" : "Pause animations"} title={paused ? "Play animations" : "Pause animations"} onClick={() => setPaused(!paused)}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button>;
 }
 
-const Backdrop = memo(function Backdrop({ scene, pictures }: { scene: Scene; pictures: boolean }) {
+export const Backdrop = memo(function Backdrop({ scene, pictures }: { scene: Scene; pictures: boolean }) {
   return (
     <svg className="fx-backdrop" viewBox="0 0 1440 384" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       {scene.stars && Array.from({ length: 70 }, (_, i) => <circle key={i} className={i % 5 ? undefined : "fx-glow"} cx={(i * 211) % 1440} cy={(i * 67) % 230} r={i % 4 ? 1.1 : 2} fill="#fff" opacity=".8" />)}

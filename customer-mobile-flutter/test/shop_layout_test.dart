@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chinnu_customer/data/api.dart';
-import 'package:chinnu_customer/main.dart';
+import 'package:chinnu_customer/screens/store.dart';
 import 'package:chinnu_customer/data/cart_controller.dart';
 
 class ShopApi extends Api {
@@ -41,8 +41,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Basket'));
     await tester.pumpAndSettle();
-    expect(find.text('1. Basket'), findsOneWidget);
-    expect(find.text('2. Delivery'), findsOneWidget);
+    expect(find.text('Your basket is empty'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -60,7 +60,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/chinnu-logo.png
+    - assets/chinnu-mark.png
+    - assets/festive/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

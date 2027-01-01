@@ -34,10 +34,10 @@ const Paddy = ({ from, to, y }: { from: number; to: number; y: number }) => <pat
 
 const at = (x: number, y: number, size: number, picture: React.ReactNode) => <g transform={`translate(${x} ${y}) scale(${size})`}>{picture}</g>;
 /** Stretches of countryside, 1600 wide; three in a row move without a visible seam. */
-const Far = memo(function Far({ color }: { color: string }) {
+export const Far = memo(function Far({ color }: { color: string }) {
   return <svg viewBox="0 0 1600 300">{at(150, 150, 0.7, <Turbine />)}{at(250, 160, 0.52, <Turbine slow />)}{at(1010, 150, 0.62, <Turbine slow />)}{at(1420, 160, 0.72, <Turbine />)}<path d="M0 160Q200 100 400 150T800 150T1200 150Q1400 200 1600 160V300H0Z" fill={color} />{at(620, 178, 0.95, <Mill />)}{[470, 800, 1180, 1270].map((x) => <g key={x}>{at(x, 176, 0.5, <Picture name="palm" />)}</g>)}</svg>;
 });
-const Near = memo(function Near({ color }: { color: string }) {
+export const Near = memo(function Near({ color }: { color: string }) {
   return (
     <svg viewBox="0 0 1600 300">
       <path d="M0 170Q200 120 400 165T800 165T1200 165Q1400 210 1600 170V300H0Z" fill={color} />
@@ -48,7 +48,7 @@ const Near = memo(function Near({ color }: { color: string }) {
   );
 });
 
-function Balloon({ colors, name }: { colors: [string, string]; name?: string }) {
+export function Balloon({ colors, name }: { colors: [string, string]; name?: string }) {
   return (
     <svg viewBox="0 0 120 170">
       <path d="M36 98L48 132M84 98L72 132M60 104V132" stroke="#8a5a2b" strokeWidth="2" /><path d="M60 4Q114 6 112 56Q108 90 78 106H42Q12 90 8 56Q6 6 60 4Z" fill={colors[0]} /><path d="M60 4Q84 20 84 56Q82 90 70 106H50Q38 90 36 56Q36 20 60 4Z" fill={colors[1]} /><path d="M60 4Q68 20 68 56Q67 90 62 106H58Q53 90 52 56Q52 20 60 4Z" fill={colors[0]} />
@@ -57,9 +57,9 @@ function Balloon({ colors, name }: { colors: [string, string]; name?: string }) 
     </svg>
   );
 }
-const Cloud = () => <svg viewBox="0 0 160 70"><path d="M22 66a20 20 0 0 1 4 -40a32 32 0 0 1 60 -8a25 25 0 0 1 40 20a15 15 0 0 1 6 28z" fill="#fff" /></svg>;
+export const Cloud = () => <svg viewBox="0 0 160 70"><path d="M22 66a20 20 0 0 1 4 -40a32 32 0 0 1 60 -8a25 25 0 0 1 40 20a15 15 0 0 1 6 28z" fill="#fff" /></svg>;
 
-const land = { day: { far: "#a5dab0", near: "#7fc890", street: { hills: ["#5cad72", "#2b2a2e"], street: ["palm", "banana"] } }, night: { far: "#16463f", near: "#155239", street: { hills: ["#1c6440", "#2b2a2e"], street: ["palm", "banana"] } } } as const;
+export const land = { day: { far: "#a5dab0", near: "#7fc890", street: { hills: ["#5cad72", "#2b2a2e"], street: ["palm", "banana"] } }, night: { far: "#16463f", near: "#155239", street: { hills: ["#1c6440", "#2b2a2e"], street: ["palm", "banana"] } } } as const;
 
 /** The whole page behind the sign-in card: sky, countryside, and the shop street driving past. */
 export const LoginScene = memo(function LoginScene({ night = false }: { night?: boolean }) {

@@ -39,7 +39,7 @@ Code is grouped by what it does for the shop. A change to offers, for example, t
 
 ## Phone apps: `customer-mobile-flutter/lib` and `delivery-mobile-flutter/lib`
 
-`main.dart` starts the app, `data` talks to the server, `screens` has full pages and `widgets` has smaller pieces.
+`main.dart` starts the app, `data` talks to the server, `screens` has full pages and `widgets` has smaller pieces. The customer app also has `festive`, the moving festival scenes; their drawings in `assets/festive` are made by `frontend/scripts/festive-mobile.mjs` from the website's own.
 
 ## Adding something new
 

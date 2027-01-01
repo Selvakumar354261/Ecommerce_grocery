@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
+import 'shop.dart';
 
 class CustomerCartController extends ChangeNotifier {
   CustomerCartController(
@@ -125,6 +126,27 @@ class CustomerCartController extends ChangeNotifier {
       run(() => update({...items, id: (items[id] ?? 0) + quantity}));
   Future<void> quantity(int id, num quantity) =>
       run(() => update({...items, id: quantity}));
+
+  /// One press on + or −. Counted from the saved basket, so quick presses all count.
+  Future<void> step(Map variant, int direction) => run(() {
+    final id = variant['id'] as int, now = items[id] ?? 0;
+    final next = nextQuantity(variant, now, direction);
+    return next == now
+        ? Future.value()
+        : update(
+            next == null ? ({...items}..remove(id)) : {...items, id: next},
+          );
+  });
+
+  /// Several products in one go, for ordering again. Never more than one customer may buy.
+  Future<void> addAll(Map<Map, num> wanted) => run(() {
+    final next = {...items};
+    wanted.forEach((variant, quantity) {
+      final id = variant['id'] as int, sum = round3((next[id] ?? 0) + quantity);
+      next[id] = sum > maximum(variant) ? maximum(variant) : sum;
+    });
+    return update(next);
+  });
   Future<void> remove(int id) => run(() {
     final next = {...items}..remove(id);
     return update(next);
