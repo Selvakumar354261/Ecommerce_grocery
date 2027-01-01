@@ -9,6 +9,7 @@ import { api, date, money, post, quantity } from "../../lib/api";
 import { useApp } from "../../lib/context";
 import type { Order } from "../../lib/types";
 import OrderPaymentPanel from "../../components/OrderPayment";
+import { OrderVehicle } from "../orders/VehicleDialog";
 import UndeliveredActions from "../orders/UndeliveredActions";
 import { PageControls, useLocalPage } from "../../components/pagination";
 import Add from "@mui/icons-material/Add";
@@ -232,6 +233,7 @@ export default function DeliveryManagement({ branch }: { branch: number }) {
             { label: "Line total", value: item => money(item.line_total) },
           ]} />
           <Stack direction="row" justifyContent="space-between" flexWrap="wrap" gap={1}><Typography>Delivery charge: {money(order.delivery_fee)}</Typography><Typography fontWeight={700}>Total: {money(order.total)} · {order.payment_status}</Typography></Stack>
+          <OrderVehicle order={order} />
           <OrderPaymentPanel key={order.id} order={order} />
           <Typography variant="h6">What happened</Typography>
           <OrderHistory events={order.history} />

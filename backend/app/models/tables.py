@@ -24,6 +24,7 @@ class Branch(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     accepting_orders: Mapped[bool] = mapped_column(Boolean, default=True)
     hours: Mapped[str] = mapped_column(String(120), default='09:00–21:00')
+    gstin: Mapped[str] = mapped_column(String(15), default='', server_default='')
 
 
 class VehicleType(Base):
@@ -182,6 +183,9 @@ class Order(Base):
     coverage_approved_by: Mapped[int | None] = mapped_column(ForeignKey('users.id'))
     estimated_delivery_days: Mapped[int | None] = mapped_column(Integer)
     assigned_delivery_user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id'),index=True)
+    vehicle_type_id: Mapped[int | None] = mapped_column(ForeignKey('vehicle_types.id',name='fk_orders_vehicle_type'))
+    vehicle_name: Mapped[str | None] = mapped_column(String(80))
+    vehicle_priced: Mapped[bool] = mapped_column(Boolean, default=False, server_default='false')
     delivery_assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     driver_latitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))
     driver_longitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))

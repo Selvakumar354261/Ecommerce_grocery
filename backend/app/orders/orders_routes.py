@@ -62,6 +62,20 @@ def order_detail(ident:int,user:User=UserDep,db:DBSession=DB):
 def order_transition(ident:int,data:TransitionIn,user:User=UserDep,db:DBSession=DB,idempotency_key:str|None=Header(default=None)):
     return idempotent(db,user,f'order.transition.{ident}',idempotency_key,data.model_dump(),lambda:transition(db,user,ident,data))
 
+@router.get(prefix+'/orders/{ident}/vehicles')
+def vehicles_for_order(ident:int,user:User=UserDep,db:DBSession=DB):
+    """Vehicles that can take this order, each with the charge the customer would pay."""
+    from ..delivery.charges import order_vehicles
+    order=get_or_404(db,Order,ident);scope(user,order.branch_id,('admin','manager'))
+    return order_vehicles(db,order) if order.method=='delivery' else []
+
+@router.put(prefix+'/orders/{ident}/vehicle')
+def order_vehicle(ident:int,data:OrderVehicleIn,user:User=UserDep,db:DBSession=DB):
+    from ..delivery.charges import change_vehicle
+    order=get_or_404(db,Order,ident,True);scope(user,order.branch_id,('admin','manager'))
+    change_vehicle(db,user,order,data.vehicle_type_id)
+    return order_view(db,order,user)
+
 @router.post(prefix+'/orders/{ident}/payment')
 def record_payment(ident:int,data:OrderPaymentIn,user:User=UserDep,db:DBSession=DB):
     order=collection_order(db,user,ident,True)

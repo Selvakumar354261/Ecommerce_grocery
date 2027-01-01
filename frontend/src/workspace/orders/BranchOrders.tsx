@@ -8,6 +8,7 @@ import { useApp } from "../../lib/context";
 import type { Order, User } from "../../lib/types";
 import { useConfirmDialog } from "../../components/ConfirmDialog";
 import OrderPaymentPanel from "../../components/OrderPayment";
+import { OrderVehicle, VehicleDialog } from "./VehicleDialog";
 import UndeliveredActions from "./UndeliveredActions";
 import { Status } from "../shared";
 import Add from "@mui/icons-material/Add";
@@ -57,7 +58,8 @@ export function BranchOrders({ branch }: { branch: number }) {
     [deliveryUser, setDeliveryUser] = useState(""),
     [busy, setBusy] = useState(false),
     [moving, setMoving] = useState(0),
-    [adding, setAdding] = useState(false);
+    [adding, setAdding] = useState(false),
+    [accepting, setAccepting] = useState<Order | null>(null);
   const sound = useSound();
   const [params, setParams] = useSearchParams();
   const confirmation = useConfirmDialog();
@@ -91,6 +93,7 @@ export function BranchOrders({ branch }: { branch: number }) {
   async function quick(o: Order) {
     const step = quickStep(o.status);
     if (!step) { open(o); return; }
+    if (step.action === "confirm" && o.method === "delivery") { setAccepting(o); return; }
     setMoving(o.id);
     try {
       await post(`/orders/${o.id}/transition`, { action: step.action }, key());
@@ -100,6 +103,7 @@ export function BranchOrders({ branch }: { branch: number }) {
   }
   async function action(action: string) {
     if (!current) return;
+    if (action === "confirm" && current.method === "delivery") { setAccepting(current); return; }
     if (action === "reject") {
       if (!rejectionReason.trim())
         setRejectionReason(defaultRejectionReason);
@@ -242,7 +246,7 @@ export function BranchOrders({ branch }: { branch: number }) {
               {at >= 0 ? <div className="order-way" role="img" aria-label={`Step ${at + 1} of ${steps.length}: ${steps[at].name}`}>{steps.map((x, i) => <i key={x.status} className={i <= at ? "on" : ""} />)}<small>{steps[at].name}{o.assigned_delivery_name && ["ready", "dispatched"].includes(o.status) && ` · ${o.assigned_delivery_name}`}</small></div> : <Status value={shown} />}
               {trouble && <p className="order-trouble">{trouble}</p>}
               {left && <p className={"order-left" + (left.soon ? " soon" : "")}><TimerOutlined />{left.text} to {o.status === "placed" ? "accept" : "decide"}</p>}
-              <footer><div><strong>{money(o.total)}</strong><small className={o.payment_status}>{o.payment_status === "paid" ? "Paid" : "To be paid"}</small></div>
+              <footer><div><strong>{money(o.total)}</strong><small className={o.payment_status}>{o.payment_status === "paid" ? "Paid" : o.delivery_fee_pending && !closed ? "plus delivery" : "To be paid"}</small></div>
                 {quickly && <Button onClick={() => open(o)}>Details</Button>}
                 <Button variant={closed ? "outlined" : "contained"} disabled={moving === o.id} onClick={() => void quick(o)}>{moving === o.id ? "One moment…" : quickly?.label || openLabel(o)}</Button></footer>
             </article>
@@ -250,6 +254,7 @@ export function BranchOrders({ branch }: { branch: number }) {
         })}
       </div> : !query.isPending && !query.isError && <div className="orders-empty"><span><ShoppingBagOutlined /></span><h2>{filter === "active" ? "No orders right now" : `Nothing under “${stepName(filter)}”`}</h2><p>{filter === "active" ? "New online orders appear here by themselves, and the bell rings." : "Choose another step to see its orders."}</p></div>}
       <PageControls pager={query.pager} />
+      {accepting && <VehicleDialog key={accepting.id} order={accepting} onClose={() => setAccepting(null)} />}
       <Dialog
         open={rejectOpen}
         onClose={() => !busy && setRejectOpen(false)}
@@ -367,10 +372,11 @@ export function BranchOrders({ branch }: { branch: number }) {
               ))}
               <Divider />
               <div className="total-line">
-                <span>Total including delivery</span>
+                <span>{current.delivery_fee_pending ? "Total before delivery" : "Total including delivery"}</span>
                 <strong>{money(current.total)}</strong>
               </div>
               {Number(current.discount||0)>0&&<Alert severity="success">{current.offer_name||'Offer discount'}: -{money(current.discount||0)}</Alert>}
+              <OrderVehicle order={current} />
               <OrderPaymentPanel key={current.id} order={current} />
               {current.expires_at && current.status === "placed" && (
                 <Alert severity="warning">

@@ -18,6 +18,18 @@ A branch can run the whole delivery from the staff portal. Open the order in **O
 
 An admin can add a delivery person from **Deliveries** or while choosing one for an order. Each delivery person belongs to one branch and gets an email and password for the phone app.
 
+## Vehicles and delivery charges
+
+An admin sets the charges in **Vehicle management**. Each vehicle type has its own charges by distance, the same for every branch. A vehicle without charges uses the branch charge, which is one amount or a charge by distance.
+
+1. **Checkout.** If every vehicle that goes that far costs the same, the customer sees the exact charge, and it never changes afterwards. Otherwise checkout shows the lowest and highest charge and a total before delivery. If the charge changed since the customer last saw it, the order is stopped and the customer is asked to review it.
+2. **Accepting.** The branch picks the vehicle while accepting a home delivery. Only vehicles in use that go that far are offered, each with its charge and the customer's total. The vehicle and the charge are saved on the order, so later changes to the price list do not affect it.
+3. **After accepting.** The customer sees the vehicle and the charge, and can cancel until packing starts if the charge was not known before ordering. Staff can change the vehicle until the goods leave or the payment is recorded. Once packing starts the charge can go down but not up.
+
+If no vehicle goes that far, the branch charge applies. Farther than the branch delivers, the manager still approves the order and types the charge. A branch's delivery distance and its charges by distance are changed together under **Branch charge**. Distances are straight lines, rounded to 10 metres.
+
+Endpoints: `GET /api/v1/orders/{id}/vehicles`, `PUT /api/v1/orders/{id}/vehicle`, and `vehicle_type_id` with the `confirm` action of `POST /api/v1/orders/{id}/transition`. Migration `0046` adds the vehicle to orders.
+
 ## Switching a branch's online shop on or off
 
 The top of **Online orders** shows each branch, how many products it has in stock and whether it has a delivery person. An admin can stop or restart online orders for a branch there. Orders already placed are not affected. The endpoints are `GET /api/v1/online/branches` and `PUT /api/v1/online/branches/{id}`.

@@ -540,6 +540,10 @@ class _DetailState extends State<Detail> {
             Text(j.customer, style: Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(j.address, style: const TextStyle(fontSize: 16, height: 1.5)),
+            if (j.vehicle != null) ...[
+              const SizedBox(height: 8),
+              Row(children: [const Icon(Icons.local_shipping_outlined), const SizedBox(width: 8), Expanded(child: Text('Take the ${j.vehicle}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)))]),
+            ],
           ],
         ))),
         const SizedBox(height: 12),

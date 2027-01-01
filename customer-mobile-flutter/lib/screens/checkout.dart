@@ -192,6 +192,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
         'phone': phone.text,
         'expected_subtotal': quote['subtotal'],
         'expected_discount': quote['discount'] ?? '0',
+        'expected_delivery_fee': quote['delivery_fee'] ?? '0',
       },
     );
     try {
@@ -475,7 +476,7 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
                       subtitle: Text(
                         b['eligible'] != true
                             ? 'Items unavailable'
-                            : '${b['distance_km']} km · ${b['requires_approval'] == true ? 'Manager approval required within 24 hours' : 'Delivery ₹${b['delivery_fee']}'}',
+                            : '${b['distance_km']} km · ${b['requires_approval'] == true ? 'Manager approval required within 24 hours' : b['delivery_fee_pending'] == true ? 'Delivery ₹${b['delivery_fee_from']} to ₹${b['delivery_fee_to']}, depending on the vehicle' : 'Delivery ₹${b['delivery_fee']}'}',
                       ),
                     ),
                   ),
@@ -516,6 +517,13 @@ class _CustomerCheckoutState extends State<CustomerCheckout> {
                       fontSize: 22,
                     ),
                   ),
+                  if (branches.firstWhere(
+                        (b) => b['id'] == selected,
+                      )['delivery_fee_pending'] ==
+                      true)
+                    const Text(
+                      'Before delivery. The branch chooses the vehicle and confirms the charge after you order. You can cancel until packing starts.',
+                    ),
                   if (branches.firstWhere(
                         (b) => b['id'] == selected,
                       )['requires_approval'] ==

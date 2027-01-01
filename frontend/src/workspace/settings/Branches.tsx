@@ -16,6 +16,7 @@ const emptyBranch = {
   longitude: "",
   radius_km: "12",
   hours: "09:00–21:00",
+  gstin: "",
   accepting_orders: true,
   active: true,
 };
@@ -66,6 +67,7 @@ export function Branches({ branches }: { branches: Branch[] }) {
       longitude: String(b.longitude),
       radius_km: String(b.radius_km),
       hours: b.hours,
+      gstin: b.gstin || "",
       accepting_orders: b.accepting_orders,
       active: b.active,
     });
@@ -76,7 +78,7 @@ export function Branches({ branches }: { branches: Branch[] }) {
     <>
       <Heading
         title="Branch management"
-        subtitle="Configure locations, delivery coverage, and online order availability. Delivery charges are managed in Vehicle management."
+        subtitle="Configure locations, delivery coverage, and online order availability. Delivery charges are set in Vehicles."
         action={
           <Button
             variant="contained"
@@ -106,6 +108,7 @@ export function Branches({ branches }: { branches: Branch[] }) {
             <dl className="branch-card-details">
               <div><dt>Opening hours</dt><dd>{b.hours}</dd></div>
               <div><dt>Delivery radius</dt><dd>{Number(b.radius_km)} km</dd></div>
+              <div><dt>GSTIN</dt><dd>{b.gstin || "Not added"}</dd></div>
               <div><dt>Delivery pricing</dt><dd><Link to="/workspace/vehicles">Manage charges</Link></dd></div>
             </dl>
             <div className="branch-card-footer">
@@ -155,7 +158,8 @@ export function Branches({ branches }: { branches: Branch[] }) {
                 onChange={(e) => setForm({ ...form, [k]: e.target.value })}
               />
             ))}
-            <Alert severity="info">Configure delivery charges and distance slabs in <Link to="/workspace/vehicles">Vehicle management</Link>. Existing prices are preserved when this branch is saved.</Alert>
+            <TextField label="GSTIN (optional)" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase().replace(/\s/g, "") })} inputProps={{ maxLength: 15, autoCapitalize: "characters", spellCheck: false }} helperText="15 characters, from your GST certificate. Printed on this branch's receipts." />
+            <Alert severity="info">Delivery charges are set in <Link to="/workspace/vehicles">Vehicles</Link>. Saving here does not change them.</Alert>
             <TextField
               select
               label="Online orders"

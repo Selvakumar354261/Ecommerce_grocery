@@ -193,6 +193,41 @@ class _CustomerOrdersState extends State<CustomerOrders> {
     }
   }
 
+  Future<void> cancel(Map order) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Cancel ${order['number']}?'),
+        content: const Text('The items go back to the shop.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep order'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await widget.api.call(
+        '/orders/${order['id']}/transition',
+        method: 'POST',
+        key: 'cancel-${order['id']}',
+        body: {'action': 'cancel', 'note': 'Customer cancellation'},
+      );
+    } catch (e) {
+      await load();
+      if (mounted) setState(() => error = e.toString());
+      return;
+    }
+    await load();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: widget.embedded
@@ -261,9 +296,20 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                         '${o['offer_name'] ?? 'Offer discount'}: -₹${o['discount']}',
                       ),
                     Text(
-                      'Total including delivery: ₹${o['total']}',
+                      o['delivery_fee_pending'] == true
+                          ? 'Total before delivery: ₹${o['total']}'
+                          : 'Total including delivery: ₹${o['total']}',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
+                    if (o['vehicle_name'] != null)
+                      Text(
+                        'Delivery by ${o['vehicle_name']}: ₹${o['delivery_fee']}',
+                      )
+                    else if (o['delivery_fee_pending'] == true &&
+                        o['status'] == 'placed')
+                      const Text(
+                        'The branch will choose the vehicle and confirm the delivery charge.',
+                      ),
                     if (o['coverage_approval_required'] == true &&
                         o['status'] == 'approval_pending')
                       const Text(
@@ -282,6 +328,11 @@ class _CustomerOrdersState extends State<CustomerOrders> {
                             fontSize: 21,
                           ),
                         ),
+                      ),
+                    if (o['can_cancel'] == true)
+                      TextButton(
+                        onPressed: busy ? null : () => cancel(o),
+                        child: const Text('Cancel order'),
                       ),
                     const SizedBox(height: 16),
                     for (final event in o['events'])

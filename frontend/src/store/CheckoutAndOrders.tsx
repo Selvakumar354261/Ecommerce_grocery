@@ -78,7 +78,7 @@ export function Checkout() {
     ),
     branch = options?.find((b) => b.id === selected),
     displayDelivery =
-      method === "pickup" || branch?.requires_approval
+      method === "pickup" || branch?.requires_approval || branch?.delivery_fee_pending
         ? 0
         : Number(branch?.delivery_fee || 0);
   useEffect(() => {
@@ -177,6 +177,7 @@ export function Checkout() {
           phone,
           expected_subtotal: subtotal.toFixed(2),
           expected_discount:branch?.discount||'0',
+          expected_delivery_fee:branch?.delivery_fee||'0',
         },
         requestKey.current,
       );
@@ -389,7 +390,7 @@ export function Checkout() {
                           <Typography variant="caption">
                             {b.hours} ·{" "}
                             {method === "delivery"
-                              ? `Delivery ${money(b.delivery_fee)}`
+                              ? b.requires_approval ? "Delivery charge set by the manager" : b.delivery_fee_pending ? `Delivery ${money(b.delivery_fee_from!)} to ${money(b.delivery_fee_to!)}, depending on the vehicle` : Number(b.delivery_fee) ? `Delivery ${money(b.delivery_fee)}` : "Free delivery"
                               : "Pay at pickup"}
                           </Typography>
                         </Box>
@@ -433,6 +434,8 @@ export function Checkout() {
                 ? "Free"
                 : branch?.requires_approval
                   ? "Set by manager"
+                  : branch?.delivery_fee_pending
+                  ? `${money(branch.delivery_fee_from!)} to ${money(branch.delivery_fee_to!)}`
                   : branch
                     ? money(branch.delivery_fee)
                     : "Select branch"}
@@ -441,7 +444,7 @@ export function Checkout() {
           <Divider sx={{ my: 2 }} />
           <div className="total-line grand">
             <span>
-              {branch?.requires_approval ? "Current subtotal" : "Total"}
+              {branch?.requires_approval ? "Current subtotal" : branch?.delivery_fee_pending ? "Total before delivery" : "Total"}
             </span>
             <strong>{money(branch?.total??subtotal + displayDelivery)}</strong>
           </div>
@@ -449,6 +452,7 @@ export function Checkout() {
             {method === "delivery" ? "Cash on delivery" : "Pay at the shop"}.
             Online payment will be added later.
           </Alert>
+          {branch?.delivery_fee_pending && <Alert severity="info" sx={{ mb: 2 }}>The delivery charge depends on the vehicle your order needs. The branch confirms it after you order. You will see it under My orders and can cancel until packing starts.</Alert>}
           {branch?.requires_approval && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               This address is outside normal coverage. The manager will set the
@@ -624,10 +628,12 @@ export function CustomerOrders() {
             ))}
             {Number(o.discount||0)>0&&<div className="total-line"><span>{o.offer_name||'Offer discount'}</span><strong>-{money(o.discount||0)}</strong></div>}
             <div className="total-line">
-              <span>Delivery charge</span>
+              <span>Delivery charge{o.vehicle_name && ` (${o.vehicle_name})`}</span>
               <strong>
                 {o.status === "approval_pending"
                   ? "Pending approval"
+                  : o.delivery_fee_pending
+                  ? ["cancelled", "rejected"].includes(o.status) ? "Not set" : "Branch will confirm"
                   : money(o.delivery_fee)}
               </strong>
             </div>
@@ -635,6 +641,7 @@ export function CustomerOrders() {
               <strong>
                 {o.status === "approval_pending"
                   ? "Current subtotal"
+                  : o.delivery_fee_pending ? "Total before delivery"
                   : "Total including delivery"}
               </strong>
               <strong>{money(o.total)}</strong>
@@ -642,7 +649,7 @@ export function CustomerOrders() {
             {o.payment_collection && <Box sx={{ mt: 2 }}><OrderPaymentSummary collection={o.payment_collection} /></Box>}
             <Typography variant="body2" sx={{ mt: 2 }}>
               {o.method === "delivery"
-                ? `Deliver to: ${o.address}`
+                ? `Deliver to: ${o.address || "the location you shared"}`
                 : `Pickup at: ${o.branch_address}`}
             </Typography>
             {o.method === "pickup" && o.status !== "cancelled" && (
@@ -661,7 +668,7 @@ export function CustomerOrders() {
                 </div>
               ))}
             </div>
-            {["placed", "approval_pending"].includes(o.status) && (
+            {(o.can_cancel ?? ["placed", "approval_pending"].includes(o.status)) && (
               <Button color="error" onClick={() => void cancel(o)}>
                 Cancel order
               </Button>

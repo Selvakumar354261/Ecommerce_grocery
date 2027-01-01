@@ -44,7 +44,7 @@ export function timeLeft(until: string | null, now = Date.now()) {
 }
 
 const EVENTS: Record<string, string> = {
-  approval_pending: "Placed, outside the delivery area", placed: "Order placed", confirmed: "Accepted", preparing: "Packing started", ready: "Packed and ready", delivery_assigned: "Delivery person chosen",
+  approval_pending: "Placed, outside the delivery area", placed: "Order placed", confirmed: "Accepted", vehicle_changed: "Vehicle changed", preparing: "Packing started", ready: "Packed and ready", delivery_assigned: "Delivery person chosen",
   dispatched: "Sent out", delivery_failed: "Could not be delivered", delivery_retry: "Back at the shop, trying again", payment_received: "Payment received", completed: "Handed over", cancelled: "Cancelled", rejected: "Rejected",
 };
 export const eventName = (status: string) => EVENTS[status] || status.replaceAll("_", " ");

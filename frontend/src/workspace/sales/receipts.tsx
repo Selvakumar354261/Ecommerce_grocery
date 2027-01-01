@@ -20,6 +20,7 @@ export function Receipt({
             <p>
               {receipt.branch_name}
               <br />
+              {receipt.branch_gstin && <>GSTIN {receipt.branch_gstin}<br /></>}
               {receipt.number}
               <br />
               {date(receipt.created_at)}
@@ -101,6 +102,7 @@ export function OnlineReceipt({
             <p>
               {order.branch_name}
               <br />
+              {order.branch_gstin && <>GSTIN {order.branch_gstin}<br /></>}
               {order.number}
               <br />
               {date(order.created_at)}
@@ -156,6 +158,7 @@ export type ReturnExchangeResult = {
   number: string;
   original_receipt: string;
   branch_name: string;
+  branch_gstin?: string;
   customer_name: string;
   customer_code: string;
   kind: string;
@@ -211,6 +214,7 @@ export function ExchangeReceipt({
             <p>
               {receipt.number}
               <br />
+              {receipt.branch_gstin && <>{receipt.branch_name}<br />GSTIN {receipt.branch_gstin}<br /></>}
               Original: {receipt.original_receipt}
               <br />
               {receipt.customer_name} · {receipt.customer_code}

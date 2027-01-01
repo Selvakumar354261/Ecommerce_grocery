@@ -16,7 +16,7 @@ router=APIRouter(prefix='/api/v1/admin/vehicle-types',tags=['Vehicle management'
 class VehicleTypeIn(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     name:str=Field(min_length=2,max_length=80)
-    active:bool=True
+    active:bool|None=None
     delivery_slabs:list[DeliverySlabIn]|None=Field(default=None,max_length=30)
 
     @model_validator(mode='after')
@@ -37,6 +37,7 @@ def validate_limits(slabs):
 
 class BranchPricingIn(BaseModel):
     model_config=ConfigDict(extra='forbid')
+    radius_km:Decimal|None=Field(default=None,gt=0,le=500,max_digits=5,decimal_places=2)
     delivery_fee:Decimal=Field(ge=0,le=10000,max_digits=7,decimal_places=2)
     delivery_slabs:list[DeliverySlabIn]=Field(default_factory=list,max_length=30)
 
@@ -68,12 +69,13 @@ def branch_pricing(branch_id:int|None=Query(default=None,gt=0),user=Depends(admi
 @router.put('/branch-pricing/{ident}')
 def update_branch_pricing(ident:int,data:BranchPricingIn,user=Depends(admin),db=Depends(database)):
     branch=get_or_404(db,Branch,ident,True)
-    if data.delivery_slabs and data.delivery_slabs[-1].up_to_km!=branch.radius_km:
+    radius=data.radius_km or branch.radius_km
+    if data.delivery_slabs and data.delivery_slabs[-1].up_to_km!=radius:
         raise HTTPException(422,'The final distance limit must equal the branch delivery radius.')
-    branch.delivery_fee=data.delivery_fee
+    branch.radius_km=radius;branch.delivery_fee=data.delivery_fee
     branch.delivery_slabs=data.model_dump(mode='json')['delivery_slabs']
-    audit(db,user,'branch.delivery_pricing',branch.id,delivery_fee=str(branch.delivery_fee),delivery_slabs=branch.delivery_slabs)
-    return {'id':branch.id,'delivery_fee':str(branch.delivery_fee),'delivery_slabs':branch.delivery_slabs}
+    audit(db,user,'branch.delivery_pricing',branch.id,radius_km=str(radius),delivery_fee=str(branch.delivery_fee),delivery_slabs=branch.delivery_slabs)
+    return {'id':branch.id,'radius_km':str(branch.radius_km),'delivery_fee':str(branch.delivery_fee),'delivery_slabs':branch.delivery_slabs}
 
 
 def save_type(db,user,data,ident=None):
@@ -83,9 +85,10 @@ def save_type(db,user,data,ident=None):
     duplicate=db.scalar(select(VehicleType.id).where(VehicleType.name_key==key,VehicleType.id!=ident)) if ident is not None else db.scalar(select(VehicleType.id).where(VehicleType.name_key==key))
     if duplicate is not None:raise HTTPException(409,'This vehicle type already exists. Edit or reactivate the existing type instead.')
     if existing:
-        existing.name=data.name;existing.name_key=key;existing.active=data.active
+        existing.name=data.name;existing.name_key=key
+        if data.active is not None:existing.active=data.active
     else:
-        existing=VehicleType(name=data.name,name_key=key,active=data.active);db.add(existing)
+        existing=VehicleType(name=data.name,name_key=key,active=data.active is not False);db.add(existing)
     if data.delivery_slabs is not None:existing.delivery_slabs=data.model_dump(mode='json')['delivery_slabs']
     db.flush();audit(db,user,'vehicle_type.update' if ident is not None else 'vehicle_type.create',existing.id,name=existing.name,active=existing.active)
     return view(existing)

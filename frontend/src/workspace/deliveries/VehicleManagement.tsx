@@ -1,115 +1,143 @@
-import {useState,type FormEvent} from 'react';
-import {Alert,Box,Button,Chip,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,Paper,Stack,Switch,TextField,Typography} from '@mui/material';
-import Add from '@mui/icons-material/Add';
-import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
-import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {api,money} from '../../lib/api';
-import {useApp} from '../../lib/context';
-import {PageControls,useLocalPage} from '../../components/pagination';
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, Skeleton, Stack, Switch, TextField } from "@mui/material";
+import Add from "@mui/icons-material/Add";
+import DeleteOutline from "@mui/icons-material/DeleteOutline";
+import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
+import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, money } from "../../lib/api";
+import { useApp } from "../../lib/context";
+import { PageControls, useLocalPage } from "../../components/pagination";
+import { VehicleArt } from "./VehicleArt";
+import "./vehicles.css";
 
-type Slab={up_to_km:string;fee:string};
-type VehicleType={id:number;name:string;active:boolean;created_at:string;delivery_slabs:Slab[]};
-type BranchPricing={id:number;name:string;radius_km:string;delivery_fee:string;delivery_slabs:Slab[]};
+type Slab = { up_to_km: string; fee: string };
+type VehicleType = { id: number; name: string; active: boolean; delivery_slabs: Slab[] };
+type BranchPricing = { id: number; name: string; radius_km: string; delivery_fee: string; delivery_slabs: Slab[] };
+const charge = (fee: string) => (Number(fee) ? money(fee) : "Free");
+const ends = (slabs: Slab[]) => Number(slabs[slabs.length - 1]?.up_to_km || 0);
 
-function SlabFields({value,onChange}:{value:Slab[];onChange:(slabs:Slab[])=>void}){
-  return <Stack spacing={2}>
-    <Typography variant="body2" color="text.secondary">The first slab starts at 0 km. Each following slab starts above the previous limit. Distances use straight-line estimates.</Typography>
-    {value.map((slab,index)=><Stack key={index} direction={{xs:'column',sm:'row'}} spacing={1} alignItems={{sm:'center'}}>
-      <TextField required type="number" label={index===0?'0 km up to (km)':`Over ${value[index-1].up_to_km||'previous'} km up to (km)`} value={slab.up_to_km} inputProps={{min:.01,max:500,step:.01}}
-        onChange={e=>onChange(value.map((s,i)=>i===index?{...s,up_to_km:e.target.value}:s))}/>
-      <TextField required type="number" label="Delivery charge (₹)" value={slab.fee} inputProps={{min:0,max:10000,step:.01}}
-        onChange={e=>onChange(value.map((s,i)=>i===index?{...s,fee:e.target.value}:s))}/>
-      <Button color="error" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>Remove</Button>
-    </Stack>)}
-    <Button variant="outlined" disabled={value.length>=30} onClick={()=>onChange([...value,{up_to_km:'',fee:''}])}>Add distance slab</Button>
-  </Stack>;
+/** Charges as steps of distance. */
+function Ladder({ slabs }: { slabs: Slab[] }) {
+  return <ol className="km-ladder">{slabs.map((s, i) => <li key={i}><span>{i ? `${Number(slabs[i - 1].up_to_km)} to ${Number(s.up_to_km)} km` : `Up to ${Number(s.up_to_km)} km`}</span><b>{charge(s.fee)}</b></li>)}</ol>;
 }
 
-function CurrentCheckoutPricing({branch}:{branch:number}){
-  const qc=useQueryClient(),{notify}=useApp();
-  const query=useQuery({queryKey:['branch-delivery-pricing',branch],queryFn:()=>api<BranchPricing[]>('/admin/vehicle-types/branch-pricing'+(branch?`?branch_id=${branch}`:''))});
-  const pricingPage=useLocalPage(query.data||[],String(branch));
-  const [editing,setEditing]=useState<BranchPricing|null>(null),[slabs,setSlabs]=useState<Slab[]>([]),[flat,setFlat]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  async function save(event:FormEvent){event.preventDefault();if(!editing)return;setBusy(true);setError('');try{
-    await api(`/admin/vehicle-types/branch-pricing/${editing.id}`,{method:'PUT',body:JSON.stringify({delivery_fee:flat,delivery_slabs:slabs})});
-    await qc.invalidateQueries();setEditing(null);notify('Checkout delivery charges updated.');
-  }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
-  return <Box sx={{mt:4}}>
-    <Typography variant="h6">Current checkout delivery charges</Typography>
-    <Typography color="text.secondary" sx={{my:2}}>The existing branch charge editor has moved here. These rates remain in use until a vehicle-selection rule is configured.</Typography>
-    {query.isPending&&<Typography>Loading checkout charges...</Typography>}
-    {query.isError&&<Alert severity="error">{query.error.message}<Button onClick={()=>void query.refetch()}>Retry</Button></Alert>}
-    {query.isSuccess&&query.data.length===0&&<Alert severity="info">Add a branch first to configure its current checkout charges.</Alert>}
-    <Stack spacing={2}>{pricingPage.rows.map(branch=><Paper key={branch.id} variant="outlined" sx={{p:2.5}}>
-      <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" gap={2}><Box><Typography fontWeight={700}>{branch.name}</Typography>
-        <Typography color="text.secondary">Coverage: {branch.radius_km} km. {branch.delivery_slabs.length?`${branch.delivery_slabs.length} distance slabs`:`Flat charge: ${money(branch.delivery_fee)}`}</Typography></Box>
-        <Button onClick={()=>{setEditing(branch);setSlabs(branch.delivery_slabs);setFlat(branch.delivery_fee);setError('');}}>Configure checkout charges</Button>
-      </Stack>
-    </Paper>)}</Stack>
-    <PageControls pager={pricingPage.pager}/>
-    <Dialog open={!!editing} onClose={()=>!busy&&setEditing(null)} fullWidth maxWidth="sm"><Box component="form" onSubmit={save}>
-      <DialogTitle>Delivery charges — {editing?.name}</DialogTitle><DialogContent><Stack spacing={2} sx={{pt:1}}>
-        <Typography>The final slab must end at the branch delivery radius: {editing?.radius_km} km.</Typography>
-        <TextField required type="number" label="Flat charge (used only without slabs)" value={flat} onChange={e=>setFlat(e.target.value)} inputProps={{min:0,max:10000,step:.01}}/>
-        <SlabFields value={slabs} onChange={setSlabs}/>
-        <Typography variant="caption">Outside branch coverage, manager approval and a manual delivery charge are still required. Existing orders keep their recorded charges.</Typography>
-        {error&&<Alert severity="error">{error}</Alert>}
-      </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={()=>setEditing(null)}>Cancel</Button><Button disabled={busy} type="submit" variant="contained">{busy?'Saving...':'Save charges'}</Button></DialogActions>
-    </Box></Dialog>
-  </Box>;
+function SlabFields({ value, onChange, limit }: { value: Slab[]; onChange: (slabs: Slab[]) => void; limit?: string }) {
+  const set = (index: number, more: Partial<Slab>) => onChange(value.map((s, i) => (i === index ? { ...s, ...more } : s)));
+  return (
+    <div className="km-fields">
+      {value.map((slab, index) => (
+        <div key={index}>
+          <TextField required type="number" size="small" label={index ? `Over ${value[index - 1].up_to_km || "…"} km, up to (km)` : "From 0 km, up to (km)"} value={slab.up_to_km} inputProps={{ min: 0.01, max: 500, step: 0.01 }} onChange={(e) => set(index, { up_to_km: e.target.value })} />
+          <TextField required type="number" size="small" label="Delivery charge (₹)" value={slab.fee} inputProps={{ min: 0, max: 10000, step: 0.01 }} onChange={(e) => set(index, { fee: e.target.value })} />
+          <IconButton color="error" aria-label={`Remove distance ${index + 1}`} onClick={() => onChange(value.filter((_, i) => i !== index))}><DeleteOutline /></IconButton>
+        </div>
+      ))}
+      <Button variant="outlined" startIcon={<Add />} disabled={value.length >= 30} onClick={() => onChange([...value, { up_to_km: limit && ends(value) < Number(limit) ? String(Number(limit)) : "", fee: "" }])}>{value.length ? "Add another distance" : "Add charge by distance"}</Button>
+    </div>
+  );
 }
 
-export default function VehicleManagement({branch}:{branch:number}){
-  const qc=useQueryClient(),{notify}=useApp();
-  const query=useQuery({queryKey:['vehicle-types'],queryFn:()=>api<VehicleType[]>('/admin/vehicle-types')});
-  const typePage=useLocalPage(query.data||[]);
-  const [open,setOpen]=useState(false),[editing,setEditing]=useState<VehicleType|null>(null),[name,setName]=useState(''),[active,setActive]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [slabs,setSlabs]=useState<Slab[]>([]);
-  function edit(type?:VehicleType){setEditing(type||null);setName(type?.name||'');setActive(type?.active??true);setSlabs(type?.delivery_slabs||[]);setError('');setOpen(true);}
-  async function save(event:FormEvent){
-    event.preventDefault();setBusy(true);setError('');
-    try{
-      await api('/admin/vehicle-types'+(editing?`/${editing.id}`:''),{method:editing?'PUT':'POST',body:JSON.stringify({name,active,delivery_slabs:slabs})});
-      await qc.invalidateQueries({queryKey:['vehicle-types']});setOpen(false);notify(editing?'Vehicle type updated.':'Vehicle type added.');
-    }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+function VehicleForm({ vehicle, reach, onClose }: { vehicle: VehicleType | null; reach: number; onClose: () => void }) {
+  const qc = useQueryClient(), { notify } = useApp();
+  const [name, setName] = useState(vehicle?.name || ""), [active, setActive] = useState(vehicle?.active ?? true), [slabs, setSlabs] = useState<Slab[]>(vehicle?.delivery_slabs || []), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function save(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api("/admin/vehicle-types" + (vehicle ? `/${vehicle.id}` : ""), { method: vehicle ? "PUT" : "POST", body: JSON.stringify({ name, active, delivery_slabs: slabs }) });
+      await qc.invalidateQueries(); notify(vehicle ? "Vehicle saved." : "Vehicle added."); onClose();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return <>
-    <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" alignItems={{xs:'stretch',sm:'center'}} gap={2} sx={{mb:3}}>
-      <Box><Typography variant="h4" component="h1">Vehicle management</Typography>
-        <Typography color="text.secondary" sx={{mt:1}}>Create the vehicle types used by your business, such as 2 wheeler and 4 wheeler.</Typography></Box>
-      <Button variant="contained" startIcon={<Add/>} onClick={()=>edit()}>Add vehicle type</Button>
-    </Stack>
-    <Typography variant="h6" sx={{mb:1}}>Vehicle types</Typography>
-    <Typography color="text.secondary" sx={{mb:3}}>Types are shared across all branches. Deactivate a type when it is no longer needed.</Typography>
-    <Alert severity="info" sx={{mb:3}}>Configure separate distance slabs for each vehicle type. Vehicle-specific checkout pricing will be connected after deciding how the vehicle is selected. Existing checkout charges are managed below.</Alert>
-    {query.isPending&&<Typography>Loading vehicle types...</Typography>}
-    {query.isError&&<Alert severity="error">{query.error.message}<Button onClick={()=>void query.refetch()}>Retry</Button></Alert>}
-    {query.isSuccess&&query.data.length===0&&<Paper variant="outlined" sx={{p:4,textAlign:'center'}}>
-      <LocalShippingOutlined sx={{fontSize:44,color:'primary.main',mb:1}}/><Typography variant="h6">Add your first vehicle type</Typography>
-      <Typography color="text.secondary" sx={{my:2}}>For example: 2 wheeler, 3 wheeler, 4 wheeler or Mini truck.</Typography>
-      <Button variant="outlined" onClick={()=>edit()}>Add vehicle type</Button>
-    </Paper>}
-    <Stack spacing={2}>{typePage.rows.map(type=><Paper key={type.id} variant="outlined" sx={{p:2.5}}>
-      <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" alignItems={{xs:'flex-start',sm:'center'}} gap={2}>
-        <Stack direction="row" gap={2} alignItems="center"><LocalShippingOutlined color="primary"/><Typography variant="h6">{type.name}</Typography></Stack>
-        <Stack direction="row" spacing={2} alignItems="center"><Chip label={type.active?'Active':'Inactive'} color={type.active?'success':'default'} variant="outlined"/><Button onClick={()=>edit(type)}>Edit type &amp; charges</Button></Stack>
-      </Stack>
-      <Stack spacing={.5} sx={{mt:2}}>{type.delivery_slabs.length?type.delivery_slabs.map((slab,index)=><Typography key={index} variant="body2">Up to {slab.up_to_km} km: {money(slab.fee)}</Typography>):<Typography variant="body2" color="text.secondary">No vehicle-specific slabs configured.</Typography>}</Stack>
-    </Paper>)}</Stack>
-    <PageControls pager={typePage.pager}/>
-    <CurrentCheckoutPricing branch={branch}/>
-    <Dialog open={open} onClose={()=>!busy&&setOpen(false)} fullWidth maxWidth="sm">
-      <Box component="form" onSubmit={save}><DialogTitle>{editing?'Edit vehicle type':'Add vehicle type'}</DialogTitle>
-        <DialogContent><Stack spacing={2} sx={{pt:1}}>
-          <TextField required autoFocus label="Vehicle type name" value={name} onChange={e=>setName(e.target.value)} inputProps={{maxLength:80}} helperText="For example: 2 wheeler or 4 wheeler"/>
-          {!editing&&<Stack direction="row" gap={1} flexWrap="wrap">{['2 wheeler','3 wheeler','4 wheeler','Mini truck'].map(suggestion=><Chip key={suggestion} label={suggestion} variant="outlined" onClick={()=>setName(suggestion)}/>)}</Stack>}
-          <FormControlLabel label="Active" control={<Switch checked={active} onChange={e=>setActive(e.target.checked)}/>}/>
-          <Typography variant="h6">Delivery charge slabs</Typography>
-          <SlabFields value={slabs} onChange={setSlabs}/>
-          {error&&<Alert severity="error">{error}</Alert>}
+  return (
+    <Dialog open onClose={() => { if (!busy) onClose(); }} fullWidth maxWidth="sm">
+      <form onSubmit={save}>
+        <DialogTitle>{vehicle ? `Edit ${vehicle.name}` : "Add vehicle"}</DialogTitle>
+        <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <Stack direction="row" gap={2} alignItems="center"><VehicleArt name={name} /><TextField fullWidth required autoFocus label="Vehicle name" value={name} onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 80 }} /></Stack>
+          {!vehicle && <Stack direction="row" gap={1} flexWrap="wrap">{["2 wheeler", "3 wheeler", "4 wheeler", "Mini truck"].map((s) => <Chip key={s} label={s} variant="outlined" onClick={() => setName(s)} />)}</Stack>}
+          <h3 className="km-title">Delivery charge by distance</h3>
+          <SlabFields value={slabs} onChange={setSlabs} limit={reach ? String(reach) : undefined} />
+          <p className="km-help">{slabs.length ? `Beyond the last distance this vehicle is not offered.${reach ? ` Your branches deliver up to ${reach} km.` : ""}` : "Without charges here, the branch charge is used for this vehicle."}</p>
+          <FormControlLabel label="In use" control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} />
         </Stack></DialogContent>
-        <DialogActions><Button disabled={busy} onClick={()=>setOpen(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>{busy?'Saving...':editing?'Save changes':'Add type'}</Button></DialogActions>
-      </Box>
+        <DialogActions><Button disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : vehicle ? "Save vehicle" : "Add vehicle"}</Button></DialogActions>
+      </form>
     </Dialog>
-  </>;
+  );
+}
+
+function BranchForm({ branch, onClose }: { branch: BranchPricing; onClose: () => void }) {
+  const qc = useQueryClient(), { notify } = useApp();
+  const [radius, setRadius] = useState(String(Number(branch.radius_km))), [flat, setFlat] = useState(String(Number(branch.delivery_fee))), [slabs, setSlabs] = useState<Slab[]>(branch.delivery_slabs), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const gap = slabs.length > 0 && ends(slabs) !== Number(radius);
+  async function save(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api(`/admin/vehicle-types/branch-pricing/${branch.id}`, { method: "PUT", body: JSON.stringify({ radius_km: radius, delivery_fee: flat, delivery_slabs: slabs }) });
+      await qc.invalidateQueries(); notify(`${branch.name}: delivery charge saved.`); onClose();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Dialog open onClose={() => { if (!busy) onClose(); }} fullWidth maxWidth="sm">
+      <form onSubmit={save}>
+        <DialogTitle>{branch.name}</DialogTitle>
+        <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField required type="number" label="Delivers up to (km)" value={radius} onChange={(e) => setRadius(e.target.value)} inputProps={{ min: 0.01, max: 500, step: 0.01 }} helperText="Orders from farther away wait for a manager, who sets the charge." />
+          {!slabs.length && <TextField required type="number" label="Delivery charge (₹)" value={flat} onChange={(e) => setFlat(e.target.value)} inputProps={{ min: 0, max: 10000, step: 0.01 }} helperText="The same for every distance." />}
+          <h3 className="km-title">Or a charge by distance</h3>
+          <SlabFields value={slabs} onChange={setSlabs} limit={radius} />
+          {gap && <Alert severity="warning">The last distance must be {radius || "…"} km, as far as this branch delivers.</Alert>}
+          <p className="km-help">Accepted orders keep their charge.</p>
+        </Stack></DialogContent>
+        <DialogActions><Button disabled={busy} onClick={onClose}>Cancel</Button><Button disabled={busy || gap} type="submit" variant="contained">{busy ? "Saving…" : "Save charge"}</Button></DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+export default function VehicleManagement({ branch }: { branch: number }) {
+  const types = useQuery({ queryKey: ["vehicle-types"], queryFn: () => api<VehicleType[]>("/admin/vehicle-types") });
+  const places = useQuery({ queryKey: ["branch-delivery-pricing", 0], queryFn: () => api<BranchPricing[]>("/admin/vehicle-types/branch-pricing") });
+  const shown = (places.data || []).filter((b) => !branch || b.id === branch), page = useLocalPage(shown, String(branch));
+  const [form, setForm] = useState<VehicleType | "new" | null>(null), [place, setPlace] = useState<BranchPricing | null>(null);
+  const list = types.data || [], inUse = list.filter((t) => t.active), priced = inUse.filter((t) => t.delivery_slabs.length), reach = Math.max(0, ...(places.data || []).map((b) => Number(b.radius_km)));
+  const failed = types.error || places.error;
+  return (
+    <>
+      <header className="vehicle-hero">
+        <div><h1>Vehicles and delivery charges</h1>
+          <strong>{!types.data ? "…" : !inUse.length ? "Add your first vehicle" : priced.length === inUse.length ? "Every vehicle has its charges" : `${inUse.length - priced.length} of ${inUse.length} vehicles ${inUse.length - priced.length === 1 ? "has" : "have"} no charge yet`}</strong>
+          <Button startIcon={<Add />} onClick={() => setForm("new")}>Add vehicle</Button></div>
+        <div className="vehicle-parade" aria-hidden="true">{["Mini truck", "3 wheeler", "2 wheeler"].map((n) => <VehicleArt key={n} name={n} />)}</div>
+      </header>
+      <ol className="charge-steps">
+        <li><b>1</b><span><strong>Customer orders</strong>{priced.length ? "Checkout shows the lowest and highest charge for the distance." : "Checkout shows the branch charge."}</span></li>
+        <li><b>2</b><span><strong>Branch picks the vehicle</strong>While accepting the order in Online orders.</span></li>
+        <li><b>3</b><span><strong>Charge is set</strong>The customer sees it at once and can still cancel until packing starts.</span></li>
+      </ol>
+      {failed && <Alert severity="error" action={<Button color="inherit" onClick={() => { void types.refetch(); void places.refetch(); }}>Try again</Button>}>{failed.message}</Alert>}
+      <h2 className="vehicle-h2">Vehicles <small>The same charges for all branches</small></h2>
+      {types.isPending ? <Skeleton height={200} /> : <div className="vehicle-grid">
+        {list.map((t) => { const short = (places.data || []).filter((b) => t.delivery_slabs.length && ends(t.delivery_slabs) < Number(b.radius_km)); return (
+          <article key={t.id} className={t.active ? "" : "off"}>
+            <VehicleArt name={t.name} /><header><h3>{t.name}</h3>{!t.active && <Chip size="small" label="Not in use" />}</header>
+            {t.delivery_slabs.length ? <Ladder slabs={t.delivery_slabs} /> : <p>No charges yet. The branch charge is used.</p>}
+            {t.active && short.length > 0 && <p className="vehicle-short"><WarningAmberOutlined />Stops at {ends(t.delivery_slabs)} km, but {short.length === 1 ? `${short[0].name} delivers` : `${short.length} branches deliver`} farther. It is not offered beyond that.</p>}
+            <Button variant={t.active && !t.delivery_slabs.length ? "contained" : "outlined"} onClick={() => setForm(t)} aria-label={`${t.delivery_slabs.length ? "Edit" : "Set charges for"} ${t.name}`}>{t.delivery_slabs.length ? "Edit" : "Set charges"}</Button>
+          </article>); })}
+      </div>}
+      <h2 className="vehicle-h2">Branch charge <small>Used for a vehicle without its own charges</small></h2>
+      <div className="vehicle-grid places">{page.rows.map((b) => (
+        <article key={b.id}><header><StorefrontOutlined /><h3>{b.name}</h3></header><p>Delivers up to {Number(b.radius_km)} km</p>
+          {b.delivery_slabs.length ? <Ladder slabs={b.delivery_slabs} /> : <ol className="km-ladder"><li><span>Any distance</span><b>{charge(b.delivery_fee)}</b></li></ol>}
+          <Button variant="outlined" onClick={() => setPlace(b)} aria-label={`Edit charge of ${b.name}`}>Edit</Button></article>
+      ))}</div>
+      {places.isSuccess && !shown.length && <Alert severity="info">Add a branch first.</Alert>}
+      <PageControls pager={page.pager} />
+      {form && <VehicleForm vehicle={form === "new" ? null : form} reach={reach} onClose={() => setForm(null)} />}
+      {place && <BranchForm branch={place} onClose={() => setPlace(null)} />}
+    </>
+  );
 }

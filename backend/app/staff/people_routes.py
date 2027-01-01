@@ -1,11 +1,25 @@
 """Branches, staff accounts and passwords."""
+import re
 from ..core.common import *
 
 router=APIRouter()
 
+GSTIN_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+def clean_gstin(value):
+    """The last character is a check digit, so a mistyped number is caught."""
+    value = ''.join(value.split()).upper()
+    if not value: return ''
+    if not re.fullmatch(r'[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]', value):
+        raise HTTPException(422, 'Enter the 15-character GSTIN, for example 33ABCDE1234F1Z5.')
+    products = [GSTIN_DIGITS.index(c) * (1 + i % 2) for i, c in enumerate(value[:14])]
+    if GSTIN_DIGITS[-sum(p // 36 + p % 36 for p in products) % 36] != value[14]:
+        raise HTTPException(422, 'This GSTIN has a typing mistake. Check it against your GST certificate.')
+    return value
+
 @router.post(prefix+'/admin/branches')
 def branch_create(data:BranchIn,user:User=UserDep,db:DBSession=DB):
-    require(user,('admin',));values=data.model_dump(exclude={'stock_location_name'});values['delivery_slabs']=data.model_dump(mode='json')['delivery_slabs'];b=Branch(**values);db.add(b);db.flush()
+    require(user,('admin',));data.gstin=clean_gstin(data.gstin);values=data.model_dump(exclude={'stock_location_name'});values['delivery_slabs']=data.model_dump(mode='json')['delivery_slabs'];b=Branch(**values);db.add(b);db.flush()
     save_location(db,user,b,data.stock_location_name)
     for v in db.scalars(select(Variant)).all():db.add(Stock(branch_id=b.id,variant_id=v.id,on_hand=0,reserved=0,damaged=0))
     audit(db,user,'branch.create',b.id)
@@ -14,12 +28,13 @@ def branch_create(data:BranchIn,user:User=UserDep,db:DBSession=DB):
 @router.put(prefix+'/admin/branches/{ident}')
 def branch_update(ident:int,data:BranchIn,user:User=UserDep,db:DBSession=DB):
     require(user,('admin',));b=get_or_404(db,Branch,ident,True)
+    if 'gstin' in data.model_fields_set:data.gstin=clean_gstin(data.gstin)
     values=data.model_dump(exclude={'stock_location_name'});values['delivery_slabs']=data.model_dump(mode='json')['delivery_slabs']
-    for pricing_field in ('delivery_fee','delivery_slabs'):
-        if pricing_field not in data.model_fields_set:values.pop(pricing_field,None)
+    for kept in ('delivery_fee','delivery_slabs','gstin'):
+        if kept not in data.model_fields_set:values.pop(kept,None)
     effective_slabs=values.get('delivery_slabs',b.delivery_slabs)
     if effective_slabs and Decimal(str(effective_slabs[-1]['up_to_km']))!=data.radius_km:
-        raise HTTPException(422,'Update or clear distance slabs in Vehicle management before changing this delivery radius.')
+        raise HTTPException(422,'This branch has charges by distance. Change its delivery radius together with them in Vehicles.')
     for k,v in values.items():setattr(b,k,v)
     save_location(db,user,b,data.stock_location_name)
     audit(db,user,'branch.update',ident)

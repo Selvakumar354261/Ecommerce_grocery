@@ -55,6 +55,10 @@ class OrderIn(EligibilityIn):
     address: str = Field(default='',max_length=500)
     phone: str = Field(pattern=r'^\+?[0-9 ()-]{8,20}$')
     expected_subtotal: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
+    expected_delivery_fee: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
+
+class OrderVehicleIn(BaseModel):
+    vehicle_type_id: int = Field(gt=0)
 
 class TransitionIn(BaseModel):
     action: Literal['approve_coverage','reject_coverage','reject','confirm','prepare','ready','dispatch','deliver','collect','cancel','retry_delivery','cancel_delivery']
@@ -62,6 +66,7 @@ class TransitionIn(BaseModel):
     note: str = Field(default='',max_length=500)
     delivery_charge: Decimal | None = Field(default=None,ge=0,le=100000,max_digits=12,decimal_places=2)
     estimated_delivery_days: int | None = Field(default=None,ge=1,le=60)
+    vehicle_type_id: int | None = Field(default=None,gt=0)
     @model_validator(mode='after')
     def approval_details(self):
         if self.action=='approve_coverage' and (self.delivery_charge is None or self.estimated_delivery_days is None):
@@ -72,6 +77,8 @@ class TransitionIn(BaseModel):
             raise ValueError('Enter what happened with this delivery.')
         if self.action!='approve_coverage' and (self.delivery_charge is not None or self.estimated_delivery_days is not None):
             raise ValueError('Delivery details are only accepted during coverage approval.')
+        if self.action!='confirm' and self.vehicle_type_id is not None:
+            raise ValueError('The vehicle is chosen while accepting the order.')
         return self
 
 class SalePaymentIn(BaseModel):
@@ -194,6 +201,7 @@ class DeliverySlabIn(BaseModel):
     fee: Decimal = Field(ge=0,le=10000,max_digits=7,decimal_places=2)
 
 class BranchIn(BaseModel):
+    gstin: str = Field(default='',max_length=30)
     stock_location_name: str | None = Field(default=None,max_length=260)
     name: str = Field(min_length=2,max_length=120)
     address: str = Field(min_length=3,max_length=500)

@@ -120,3 +120,13 @@
 @keyframes ping-soft { from { opacity: .5; } to { opacity: 0; transform: scale(1.7); } }
 @keyframes bell { 0%, 60%, 100% { transform: none; } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-16deg); } }
 @keyframes order-pop { from { opacity: 0; transform: translateX(110%); } }
+
+/* Vehicle for a home delivery */
+.ride-load { margin: 0 0 16px; color: var(--ink-soft); overflow-wrap: anywhere; } .ride-load b { color: var(--ink); } .ride-ask { margin: 0 0 12px; font-size: 17px; }
+.ride-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.ride-list label { position: relative; display: grid; gap: 2px; padding: 12px 14px 14px; border: 2px solid var(--line); border-radius: 18px; background: #fff; cursor: pointer; transition: transform .2s; } .ride-list label:hover { border-color: #86c79b; transform: translateY(-2px); } .ride-list label.on { border-color: var(--green); background: var(--green-tint); } .ride-list label:focus-within { outline: 3px solid #16a34a; outline-offset: 2px; }
+.ride-list input { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; accent-color: var(--green); } .ride-list span { font-size: 20px; font-weight: 700; color: var(--green-dark); } .ride-list small { font-size: 13px; color: var(--ink-soft); }
+.vehicle-art { width: 112px; height: 68px; } .ride-list label.on .vehicle-art { animation: ride-hop .5s ease-out; } @keyframes ride-hop { 40% { transform: translateX(7px) translateY(-3px); } }
+.ride-note { margin: 14px 0 0; font-size: 14px; color: var(--ink-soft); }
+.ride-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .ride-chosen > svg { color: var(--green); }
+@media (prefers-reduced-motion: reduce) { .ride-list label { transition: none; } .ride-list label.on .vehicle-art { animation: none; } }

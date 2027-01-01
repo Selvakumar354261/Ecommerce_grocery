@@ -615,6 +615,7 @@ export function Sales({ branch }: { branch: number }) {
               <p>
                 {result.number}
                 <br />
+                {result.branch_gstin && <>{result.branch_name}<br />GSTIN {result.branch_gstin}<br /></>}
                 Original: {result.original_receipt}
                 <br />
                 {result.customer_name} · {result.customer_code}

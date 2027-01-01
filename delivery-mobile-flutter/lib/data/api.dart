@@ -130,6 +130,7 @@ class Job {
   final double? lat, lng;
   final List items;
   final Map<String, dynamic>? collection;
+  final String? vehicle;
   Job(
     this.id,
     this.number,
@@ -143,6 +144,7 @@ class Job {
     this.lng,
     this.items, {
     this.collection,
+    this.vehicle,
   });
   factory Job.fromJson(Map j) => Job(
     j['id'],
@@ -156,6 +158,7 @@ class Job {
     double.tryParse('${j['latitude'] ?? ''}'),
     double.tryParse('${j['longitude'] ?? ''}'),
     j['items'] ?? [],
+    vehicle: j['vehicle_name'],
     collection: j['payment_collection'] is Map
         ? Map<String, dynamic>.from(j['payment_collection'])
         : null,

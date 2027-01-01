@@ -63,6 +63,10 @@ def distance(lat,lon,blat,blon):
     h=math.sin((c-a)/2)**2+math.cos(a)*math.cos(c)*math.sin((d-b)/2)**2
     return 6371*2*math.asin(min(1,math.sqrt(h)))
 
+def branch_distance(data,branch):
+    """Rounded like the distance people see, so 20.00 km is inside a 20 km limit."""
+    return Decimal(str(distance(data.latitude,data.longitude,branch.latitude,branch.longitude))).quantize(Decimal('0.01'))
+
 def distance_delivery_fee(branch,km):
     km=Decimal(str(km))
     if km>branch.radius_km:return Decimal('0.00')  # Manager quotes outside coverage.
@@ -72,14 +76,17 @@ def distance_delivery_fee(branch,km):
     return money(branch.delivery_fee)
 
 def eligibility(db, data, user=None):
-    checked=lines(db,data.items)
+    from ..delivery.charges import active_vehicles,checkout_charge
+    checked=lines(db,data.items);vehicles=active_vehicles(db) if data.method=='delivery' else []
     result=[]
     for b in db.scalars(select(Branch).where(Branch.active==True,Branch.accepting_orders==True)).all():
-        km=distance(data.latitude,data.longitude,b.latitude,b.longitude)
+        km=branch_distance(data,b)
         stock={s.variant_id:s for s in db.scalars(select(Stock).where(Stock.branch_id==b.id)).all()}
         missing=[x['name'] for x in checked if x['variant_id'] not in stock or available(stock[x['variant_id']])<x['quantity']]
         covered=data.method=='pickup' or km<=b.radius_km
-        result.append(dict(id=b.id,name=b.name,address=b.address,hours=b.hours,distance_km=round(km,2),eligible=not missing,missing=missing,covered=covered,requires_approval=not covered,delivery_fee=str(distance_delivery_fee(b,km) if data.method=='delivery' else 0),recommended=False))
+        # The branch picks the vehicle after the order, so the charge is only known here when every vehicle costs the same.
+        low,high=checkout_charge(vehicles,b,km) if data.method=='delivery' and covered else (Decimal(0),Decimal(0))
+        result.append(dict(id=b.id,name=b.name,address=b.address,hours=b.hours,distance_km=float(km),eligible=not missing,missing=missing,covered=covered,requires_approval=not covered,delivery_fee=str(low if low==high else Decimal('0.00')),delivery_fee_pending=low!=high,delivery_fee_from=str(low),delivery_fee_to=str(high),recommended=False))
     result.sort(key=lambda x:(not x['eligible'],x['requires_approval'],x['distance_km']))
     subtotal=sum((line['line_total'] for line in checked),Decimal(0))
     for option in result:
@@ -113,7 +120,7 @@ def create_order(db,user,data):
     b=db.scalar(select(Branch).where(Branch.id==data.branch_id).with_for_update(key_share=True).execution_options(populate_existing=True))
     if not b:raise HTTPException(404,'Branch was not found.')
     if not b.active or not b.accepting_orders: raise HTTPException(409,'This branch is not accepting orders.')
-    delivery_distance=Decimal(str(distance(data.latitude,data.longitude,b.latitude,b.longitude))) if data.method=='delivery' else None
+    delivery_distance=branch_distance(data,b) if data.method=='delivery' else None
     requires_approval=data.method=='delivery' and delivery_distance>b.radius_km
     checked=lines(db,data.items)
     stock=lock_stock(db,b.id,[x['variant_id'] for x in checked])
@@ -124,20 +131,24 @@ def create_order(db,user,data):
     subtotal=sum((x['line_total'] for x in checked),Decimal(0))
     if data.expected_subtotal is not None and data.expected_subtotal!=subtotal:
         raise HTTPException(409,'Product prices changed. Refresh the catalogue and review your total.')
-    fee=Decimal(0) if requires_approval else (distance_delivery_fee(b,delivery_distance) if data.method=='delivery' else Decimal(0))
+    from ..delivery.charges import active_vehicles,checkout_charge
+    low,high=checkout_charge(active_vehicles(db),b,delivery_distance) if data.method=='delivery' and not requires_approval else (Decimal(0),Decimal(0))
+    vehicle_priced=low!=high;fee=Decimal(0) if vehicle_priced else low
+    if data.expected_delivery_fee is not None and data.expected_delivery_fee!=fee:
+        raise HTTPException(409,'The delivery charge changed. Refresh the branch options and review the total.')
     from ..offers.offers import choose_offer, record_use
     promotion=choose_offer(db,checked,b.id,user,getattr(data,'voucher_code',''),lock=True,strict=True)
     discount=promotion['discount'];offer=promotion['offer']
     if data.expected_discount is not None and data.expected_discount!=discount:
         raise HTTPException(409,'Offer eligibility changed. Refresh the branch options and review the total.')
     placed_at=now();status='approval_pending' if requires_approval else 'placed'
-    order=Order(user_id=user.id,branch_id=b.id,method=data.method,address=data.address,latitude=Decimal(str(data.latitude)),longitude=Decimal(str(data.longitude)),phone=data.phone,status=status,subtotal=subtotal,delivery_fee=fee,total=subtotal+fee,pickup_code=str(secrets.randbelow(900000)+100000),coverage_approval_required=requires_approval,delivery_distance_km=delivery_distance,approval_expires_at=placed_at+timedelta(hours=24) if requires_approval else None,expires_at=None if requires_approval else placed_at+timedelta(hours=reservation_hours(db)))
+    order=Order(user_id=user.id,branch_id=b.id,method=data.method,address=data.address,latitude=Decimal(str(data.latitude)),longitude=Decimal(str(data.longitude)),phone=data.phone,status=status,subtotal=subtotal,delivery_fee=fee,total=subtotal+fee,pickup_code=str(secrets.randbelow(900000)+100000),coverage_approval_required=requires_approval,vehicle_priced=vehicle_priced,delivery_distance_km=delivery_distance,approval_expires_at=placed_at+timedelta(hours=24) if requires_approval else None,expires_at=None if requires_approval else placed_at+timedelta(hours=reservation_hours(db)))
     db.add(order);db.flush()
     order.discount=discount;order.offer_id=offer.id if offer else None;order.offer_name=offer.name if offer else None
     order.voucher_code=offer.code if offer else None;order.total=money(order.subtotal-discount+order.delivery_fee)
     if offer:record_use(db,offer,discount,order=order,user=user)
     for x in checked: db.add(OrderItem(order_id=order.id,**x))
-    note='Order placed outside normal delivery coverage; awaiting manager approval within 24 hours.' if requires_approval else 'Stock reserved; awaiting branch confirmation.'
+    note='Order placed outside normal delivery coverage; awaiting manager approval within 24 hours.' if requires_approval else 'Stock reserved; the branch will choose the vehicle and confirm the delivery charge.' if vehicle_priced else 'Stock reserved; awaiting branch confirmation.'
     db.add(OrderEvent(order_id=order.id,status=status,actor_id=user.id,note=note))
     audit(db,user,'order.create',order.id)
     saved_cart=db.scalar(select(CustomerCart).where(CustomerCart.user_id==user.id).with_for_update())
@@ -165,12 +176,16 @@ def return_undelivered(db,order,user,reserve):
     order.driver_latitude=None;order.driver_longitude=None;order.driver_location_updated_at=None
     order.reserved_active=reserve
 
+def customer_can_cancel(o):
+    """Until the branch accepts, or until it packs when the delivery charge came after the order."""
+    return o.status in ('placed','approval_pending') or (o.status=='confirmed' and o.vehicle_priced and o.payment_status!='paid')
+
 def transition(db,user,ident,data):
     o=get_or_404(db,Order,ident,True)
     from .security import scope
     if user.role=='customer':
         if o.user_id!=user.id: raise HTTPException(404,'Order not found.')
-        if data.action!='cancel' or o.status not in ('placed','approval_pending'): raise HTTPException(409,'Contact the store to change this order.')
+        if data.action!='cancel' or not customer_can_cancel(o): raise HTTPException(409,'Contact the store to change this order.')
     else: scope(user,o.branch_id,('admin','manager'))
     if data.action in ('approve_coverage','reject_coverage'):
         if user.role not in ('admin','manager'):raise HTTPException(403,'A branch manager must review out-of-coverage orders.')
@@ -213,6 +228,9 @@ def transition(db,user,ident,data):
             if o.expires_at and o.expires_at<=now():
                 raise HTTPException(409,'Reservation has expired. It will be released by the worker.')
             o.expires_at=None
+            if o.method=='delivery':
+                from ..delivery.charges import accept_with_vehicle
+                data.note=' '.join(x for x in (accept_with_vehicle(db,o,data.vehicle_type_id),data.note) if x)
         if data.action in ('dispatch','collect'):
             if not o.reserved_active: raise HTTPException(409,'Reservation is no longer active.')
             items=db.scalars(select(OrderItem).where(OrderItem.order_id==o.id)).all()

@@ -23,7 +23,7 @@ from .db import database
 from ..models import *
 from .schemas import *
 from .security import access_for, create_session, current_user, hash_password, require, scope, token_hash, verify_password
-from .services import audit, available, create_order, create_sale, eligibility, get_or_404, idempotent, lines, lock_stock, money, reservation_hours, transition, stock_quantity
+from .services import audit, available, create_order, create_sale, customer_can_cancel, eligibility, get_or_404, idempotent, lines, lock_stock, money, reservation_hours, transition, stock_quantity
 from ..importers.xlsx_import import product_rows
 from ..catalogue.barcodes import code128_svg
 from ..delivery.delivery_reporting import operations_detail, operations_report
@@ -59,8 +59,10 @@ def client_address(request):
 def order_view(db,o,user):
     b=db.get(Branch,o.branch_id)
     delivery_user=db.get(User,o.assigned_delivery_user_id) if o.assigned_delivery_user_id else None
-    result={**row(o),'number':f'ORD-{o.id:06d}','branch_name':b.name,'branch_address':b.address,'customer_name':db.get(User,o.user_id).name,'assigned_delivery_name':delivery_user.name if delivery_user else None}
+    result={**row(o),'number':f'ORD-{o.id:06d}','branch_name':b.name,'branch_address':b.address,'branch_gstin':b.gstin,'customer_name':db.get(User,o.user_id).name,'assigned_delivery_name':delivery_user.name if delivery_user else None}
     if user.role!='customer': result.pop('pickup_code',None)
+    else: result['can_cancel']=customer_can_cancel(o)
+    result['delivery_fee_pending']=o.vehicle_priced and o.vehicle_type_id is None
     result['items']=[row(x) for x in db.scalars(select(OrderItem).where(OrderItem.order_id==o.id)).all()]
     events=db.scalars(select(OrderEvent).where(OrderEvent.order_id==o.id).order_by(OrderEvent.id)).all()
     result['events']=[row(x) for x in events]
@@ -86,9 +88,9 @@ def order_view(db,o,user):
 def sale_view(db,s):
     account=db.scalar(select(User).where(User.role=='customer',User.phone==s.customer_mobile))
     payments=[row(x) for x in db.scalars(select(SalePayment).where(SalePayment.sale_id==s.id).order_by(SalePayment.id)).all()]
-    return {**row(s),'customer_name':account.name if account else s.customer_name,'number':f'POS-{s.id:06d}','branch_name':db.get(Branch,s.branch_id).name,'payments':payments,'items':[row(x) for x in db.scalars(select(SaleItem).where(SaleItem.sale_id==s.id)).all()]}
+    return {**row(s),'customer_name':account.name if account else s.customer_name,'number':f'POS-{s.id:06d}','branch_name':db.get(Branch,s.branch_id).name,'branch_gstin':db.get(Branch,s.branch_id).gstin,'payments':payments,'items':[row(x) for x in db.scalars(select(SaleItem).where(SaleItem.sale_id==s.id)).all()]}
 
 def return_exchange_view(db,transaction):
     sale=db.get(Sale,transaction.sale_id)
     account=db.scalar(select(User).where(User.role=='customer',User.phone==sale.customer_mobile))
-    return {**row(transaction),'reward_restored':str(sum((Decimal(x.get('reward_restored','0')) for x in transaction.returned_items),Decimal(0))),'number':f"{'EXC' if transaction.kind=='exchange' else 'RET'}-{transaction.id:06d}",'original_receipt':f'POS-{transaction.sale_id:06d}','customer_name':account.name if account else sale.customer_name,'branch_name':db.get(Branch,transaction.branch_id).name}
+    return {**row(transaction),'reward_restored':str(sum((Decimal(x.get('reward_restored','0')) for x in transaction.returned_items),Decimal(0))),'number':f"{'EXC' if transaction.kind=='exchange' else 'RET'}-{transaction.id:06d}",'branch_gstin':db.get(Branch,sale.branch_id).gstin,'original_receipt':f'POS-{transaction.sale_id:06d}','customer_name':account.name if account else sale.customer_name,'branch_name':db.get(Branch,transaction.branch_id).name}
